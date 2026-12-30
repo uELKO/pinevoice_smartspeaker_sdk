@@ -14,6 +14,7 @@
 #include <string.h>
 #include <errno.h>
 #include <lwip/sockets.h>
+#include <lwip/tcp.h>
 #include <aos/kernel.h>
 #include <ulog/ulog.h>
 
@@ -30,6 +31,9 @@
 static esphome_api_device_info_t s_device_info;
 static volatile bool s_va_subscribed = false;
 static volatile uint32_t s_va_flags = 0;
+static volatile uint32_t s_peer_addr = 0;
+static esphome_api_subscription_cb_t s_subscription_cb = NULL;
+static esphome_api_announce_cb_t s_announce_cb = NULL;
 
 // Single-connection model (see esphome_server_task) -- connfd of the one
 // currently connected client, or -1 if none. Lets esphome_api_send_voice_
@@ -50,6 +54,31 @@ void esphome_api_set_device_info(const esphome_api_device_info_t *info)
 bool esphome_api_voice_assistant_subscribed(void)
 {
     return s_va_subscribed;
+}
+
+void esphome_api_set_subscription_callback(esphome_api_subscription_cb_t cb)
+{
+    s_subscription_cb = cb;
+}
+
+void esphome_api_set_announce_callback(esphome_api_announce_cb_t cb)
+{
+    s_announce_cb = cb;
+}
+
+uint32_t esphome_api_get_peer_addr(void)
+{
+    return s_peer_addr;
+}
+
+static void set_subscribed(bool subscribed, uint32_t flags)
+{
+    bool changed = s_va_subscribed != subscribed;
+    s_va_subscribed = subscribed;
+    s_va_flags = subscribed ? flags : 0;
+    if (changed && s_subscription_cb) {
+        s_subscription_cb(subscribed);
+    }
 }
 
 uint32_t esphome_api_voice_assistant_flags(void)
@@ -112,7 +141,7 @@ static void handle_connect(esphome_frame_io_t *io)
     send_message(io, ESPB_MSG_CONNECT_RESPONSE, buf, n);
 }
 
-static void handle_subscribe_voice_assistant(const uint8_t *payload, size_t len)
+static void handle_subscribe_voice_assistant(esphome_frame_io_t *io, const uint8_t *payload, size_t len)
 {
     pb_reader_t r;
     pb_reader_init(&r, payload, len);
@@ -126,8 +155,14 @@ static void handle_subscribe_voice_assistant(const uint8_t *payload, size_t len)
             flags = (uint32_t)f.varint_value;
         }
     }
-    s_va_subscribed = subscribe;
-    s_va_flags = subscribe ? flags : 0;
+    if (subscribe) {
+        struct sockaddr_in peer;
+        socklen_t peer_len = sizeof(peer);
+        if (getpeername(io->fd, (struct sockaddr *)&peer, &peer_len) == 0) {
+            s_peer_addr = peer.sin_addr.s_addr;
+        }
+    }
+    set_subscribed(subscribe, flags);
     LOGI(TAG, "SubscribeVoiceAssistantRequest: subscribe=%d flags=0x%x", (int)subscribe, (unsigned)flags);
 }
 
@@ -233,16 +268,61 @@ bool esphome_api_send_voice_assistant_audio(const uint8_t *data, size_t len, boo
              (unsigned)len, (unsigned)ESPB_VA_AUDIO_TX_MAX_CHUNK);
         return false;
     }
-    static uint8_t buf[ESPB_VA_AUDIO_TX_MAX_CHUNK + 16];
+    esphome_frame_io_t io = { .fd = connfd };
     size_t n = 0;
-    if (data != NULL && len > 0) {
-        pbw_write_bytes_field(buf, sizeof(buf), &n, ESPB_VA_AUDIO_F_DATA, data, len);
+    if (data == NULL || len == 0) {
+        // The end marker comes from another task than the audio chunks, so it
+        // must not touch their static buffer.
+        uint8_t end_buf[4];
+        pbw_write_bool_field(end_buf, sizeof(end_buf), &n, ESPB_VA_AUDIO_F_END, end);
+        return send_message(&io, ESPB_MSG_VOICE_ASSISTANT_AUDIO, end_buf, n);
     }
+    static uint8_t buf[ESPB_VA_AUDIO_TX_MAX_CHUNK + 16];
+    pbw_write_bytes_field(buf, sizeof(buf), &n, ESPB_VA_AUDIO_F_DATA, data, len);
     if (end) {
         pbw_write_bool_field(buf, sizeof(buf), &n, ESPB_VA_AUDIO_F_END, true);
     }
-    esphome_frame_io_t io = { .fd = connfd };
     return send_message(&io, ESPB_MSG_VOICE_ASSISTANT_AUDIO, buf, n);
+}
+
+static void handle_announce(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    // static: runs only on the connection task, whose stack is small
+    static char media_id[384];
+    static char preannounce_id[384];
+    bool start_conversation = false;
+    media_id[0] = preannounce_id[0] = '\0';
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.field_number == ESPB_VA_ANNOUNCE_F_MEDIA_ID && f.wire_type == PB_WIRE_TYPE_LEN) {
+            pb_field_to_cstr(&f, media_id, sizeof(media_id));
+        } else if (f.field_number == ESPB_VA_ANNOUNCE_F_PREANNOUNCE_MEDIA_ID && f.wire_type == PB_WIRE_TYPE_LEN) {
+            pb_field_to_cstr(&f, preannounce_id, sizeof(preannounce_id));
+        } else if (f.field_number == ESPB_VA_ANNOUNCE_F_START_CONVERSATION && f.wire_type == PB_WIRE_TYPE_VARINT) {
+            start_conversation = f.varint_value != 0;
+        }
+    }
+    LOGI(TAG, "announce: media=%s pre=%s start_conversation=%d", media_id, preannounce_id, (int)start_conversation);
+    if (s_announce_cb) {
+        s_announce_cb(media_id, preannounce_id, start_conversation);
+    } else {
+        esphome_api_send_announce_finished(false);
+    }
+}
+
+bool esphome_api_send_announce_finished(bool success)
+{
+    int connfd = s_active_connfd;
+    if (connfd < 0) {
+        return false;
+    }
+    uint8_t buf[8];
+    size_t n = 0;
+    pbw_write_bool_field(buf, sizeof(buf), &n, ESPB_VA_ANNOUNCE_DONE_F_SUCCESS, success);
+    esphome_frame_io_t io = { .fd = connfd };
+    return send_message(&io, ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_DONE, buf, n);
 }
 
 static esphome_api_va_event_cb_t s_va_event_cb = NULL;
@@ -323,6 +403,17 @@ static void handle_device_info(esphome_frame_io_t *io)
     send_message(io, ESPB_MSG_DEVICE_INFO_RESPONSE, buf, n);
 }
 
+// The connection is gone: a waiting send_voice_assistant_start() must see an
+// error, not the previous response's values.
+static void fail_pending_response(void)
+{
+    if (s_va_response_pending) {
+        s_va_response_error = true;
+        s_va_response_pending = false;
+        aos_sem_signal(&s_va_response_sem);
+    }
+}
+
 // Runs one accepted connection to completion (until the peer disconnects or
 // a protocol/socket error occurs). Never returns early leaving the fd open.
 static void handle_connection(int connfd)
@@ -331,6 +422,7 @@ static void handle_connection(int connfd)
     static uint8_t rx_buf[ESPB_RX_BUF_SIZE];
 
     LOGI(TAG, "client connected");
+    esphome_frame_set_open_fd(connfd);
     s_active_connfd = connfd;
 
     while (1) {
@@ -357,7 +449,13 @@ static void handle_connection(int connfd)
             handle_device_info(&io);
             break;
         case ESPB_MSG_SUBSCRIBE_VOICE_ASSISTANT_REQ:
-            handle_subscribe_voice_assistant(rx_buf, payload_len);
+            handle_subscribe_voice_assistant(&io, rx_buf, payload_len);
+            break;
+        case ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_REQ:
+            handle_announce(rx_buf, payload_len);
+            break;
+        case ESPB_MSG_VOICE_ASSISTANT_AUDIO:
+            // HA also pushes the reply as raw audio; we play the URL instead.
             break;
         case ESPB_MSG_VOICE_ASSISTANT_CONFIG_REQUEST:
             handle_voice_assistant_config(&io);
@@ -379,13 +477,10 @@ static void handle_connection(int connfd)
         case ESPB_MSG_DISCONNECT_REQUEST:
             send_empty(&io, ESPB_MSG_DISCONNECT_RESPONSE);
             LOGI(TAG, "client requested disconnect");
-            s_va_subscribed = false;
-            s_va_flags = 0;
+            set_subscribed(false, 0);
             s_active_connfd = -1;
-            if (s_va_response_pending) {
-                s_va_response_pending = false;
-                aos_sem_signal(&s_va_response_sem);
-            }
+            fail_pending_response();
+            esphome_frame_set_open_fd(-1);
             lwip_close(connfd);
             return;
         default:
@@ -398,13 +493,10 @@ static void handle_connection(int connfd)
     // drops the TCP connection without a DisconnectRequest must not leave a
     // stale subscription (or a sender blocked on a response that will never
     // arrive) behind for/after the next connection.
-    s_va_subscribed = false;
-    s_va_flags = 0;
+    set_subscribed(false, 0);
     s_active_connfd = -1;
-    if (s_va_response_pending) {
-        s_va_response_pending = false;
-        aos_sem_signal(&s_va_response_sem);
-    }
+    fail_pending_response();
+    esphome_frame_set_open_fd(-1);
     lwip_close(connfd);
 }
 
@@ -459,6 +551,14 @@ static void esphome_server_task(void *arg)
             aos_msleep(200);
             continue;
         }
+        // HA pings every 20 s. Without a timeout a peer that vanished (power
+        // cut, WiFi drop) would block the only connection slot forever.
+        struct timeval tv = { .tv_sec = 90 };
+        setsockopt(connfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        tv.tv_sec = 10;
+        setsockopt(connfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+        const int nodelay = 1;
+        setsockopt(connfd, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
         // One connection at a time, same as the Wyoming satellite server --
         // HA only ever opens one API connection per device anyway.
         handle_connection(connfd);
@@ -467,6 +567,7 @@ static void esphome_server_task(void *arg)
 
 void esphome_api_start(void)
 {
+    esphome_frame_init();
     aos_task_t task_handle;
     aos_task_new_ext(&task_handle, "esphome_api", esphome_server_task, NULL, 4096, AOS_DEFAULT_APP_PRI);
 }

@@ -4,6 +4,8 @@
 #include "esphome_api/esphome_frame.h"
 
 #include <errno.h>
+#include <string.h>
+#include <aos/kernel.h>
 #include <lwip/sockets.h>
 
 static int recv_full(int fd, uint8_t *buf, size_t n)
@@ -63,9 +65,8 @@ static int recv_varint(int fd, uint64_t *out)
     return -1;
 }
 
-static int send_varint(int fd, uint64_t value)
+static size_t put_varint(uint8_t *buf, uint64_t value)
 {
-    uint8_t buf[10];
     size_t len = 0;
     do {
         uint8_t byte = (uint8_t)(value & 0x7F);
@@ -74,8 +75,8 @@ static int send_varint(int fd, uint64_t value)
             byte |= 0x80;
         }
         buf[len++] = byte;
-    } while (value != 0 && len < sizeof(buf));
-    return send_full(fd, buf, len);
+    } while (value != 0);
+    return len;
 }
 
 int esphome_frame_read(esphome_frame_io_t *io, uint32_t *msg_type, uint8_t *payload_buf, size_t payload_cap, size_t *payload_len)
@@ -115,21 +116,46 @@ int esphome_frame_read(esphome_frame_io_t *io, uint32_t *msg_type, uint8_t *payl
     return 0;
 }
 
+// Frames are written by several tasks (mic audio, ping replies, wake). The
+// mutex keeps them from interleaving, and building each frame in one buffer
+// sends it with one send() instead of up to four small packets.
+#define FRAME_HEADER_MAX 21 // preamble + two varints of up to 10 bytes
+#define FRAME_TX_PAYLOAD_MAX 4096
+static aos_mutex_t s_tx_mutex;
+static int s_open_fd = -1;
+static uint8_t s_tx_buf[FRAME_HEADER_MAX + FRAME_TX_PAYLOAD_MAX];
+
+void esphome_frame_init(void)
+{
+    aos_mutex_new(&s_tx_mutex);
+}
+
+void esphome_frame_set_open_fd(int fd)
+{
+    aos_mutex_lock(&s_tx_mutex, AOS_WAIT_FOREVER);
+    s_open_fd = fd;
+    aos_mutex_unlock(&s_tx_mutex);
+}
+
 int esphome_frame_write(esphome_frame_io_t *io, uint32_t msg_type, const uint8_t *payload, size_t payload_len)
 {
-    if (send_varint(io->fd, 0x00) != 0) {
+    if (payload_len > FRAME_TX_PAYLOAD_MAX || (payload_len > 0 && payload == NULL)) {
         return -1;
     }
-    if (send_varint(io->fd, payload_len) != 0) {
+    aos_mutex_lock(&s_tx_mutex, AOS_WAIT_FOREVER);
+    if (io->fd != s_open_fd) {
+        aos_mutex_unlock(&s_tx_mutex);
         return -1;
     }
-    if (send_varint(io->fd, msg_type) != 0) {
-        return -1;
+    size_t n = 0;
+    s_tx_buf[n++] = 0x00;
+    n += put_varint(s_tx_buf + n, payload_len);
+    n += put_varint(s_tx_buf + n, msg_type);
+    if (payload_len > 0) {
+        memcpy(s_tx_buf + n, payload, payload_len);
+        n += payload_len;
     }
-    if (payload_len > 0 && payload != NULL) {
-        if (send_full(io->fd, payload, payload_len) != 0) {
-            return -1;
-        }
-    }
-    return 0;
+    int rc = send_full(io->fd, s_tx_buf, n);
+    aos_mutex_unlock(&s_tx_mutex);
+    return rc;
 }

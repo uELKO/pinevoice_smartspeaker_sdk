@@ -64,4 +64,22 @@ bool esphome_api_send_voice_assistant_audio(const uint8_t *data, size_t len, boo
 typedef void (*esphome_api_va_event_cb_t)(uint32_t event_type, const char *name, const char *value);
 void esphome_api_set_voice_assistant_event_callback(esphome_api_va_event_cb_t cb);
 
+// Called when HA subscribes to the voice assistant (true) and when that
+// subscription ends, including a dropped connection (false). Runs on the
+// connection's own task, don't block.
+typedef void (*esphome_api_subscription_cb_t)(bool subscribed);
+void esphome_api_set_subscription_callback(esphome_api_subscription_cb_t cb);
+
+// Called for a VoiceAssistantAnnounceRequest. The strings are only valid
+// during the call; preannounce_id is "" if there is none. The app must answer
+// every call with esphome_api_send_announce_finished(), HA waits for it. Runs
+// on the connection's own task, don't block.
+typedef void (*esphome_api_announce_cb_t)(const char *media_id, const char *preannounce_id, bool start_conversation);
+void esphome_api_set_announce_callback(esphome_api_announce_cb_t cb);
+bool esphome_api_send_announce_finished(bool success);
+
+// IPv4 address (network byte order) of the client that last subscribed to the
+// voice assistant, i.e. Home Assistant. 0 if there was none since boot.
+uint32_t esphome_api_get_peer_addr(void);
+
 #endif // ESPHOME_API_ESPHOME_API_H_

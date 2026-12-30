@@ -33,7 +33,16 @@ typedef struct {
 // resync and keep reading.
 int esphome_frame_read(esphome_frame_io_t *io, uint32_t *msg_type, uint8_t *payload_buf, size_t payload_cap, size_t *payload_len);
 
+// Must be called once before any esphome_frame_write().
+void esphome_frame_init(void);
+
+// Declares the one socket esphome_frame_write() may use (-1 for none). Call
+// with -1 before closing it: returns once no write is using it any more, and
+// later writes to it fail instead of hitting a reused descriptor.
+void esphome_frame_set_open_fd(int fd);
+
 // Blocking write of one frame. Returns 0 on success, -1 on socket error.
+// Safe to call from several tasks on the same socket.
 int esphome_frame_write(esphome_frame_io_t *io, uint32_t msg_type, const uint8_t *payload, size_t payload_len);
 
 #endif // ESPHOME_API_ESPHOME_FRAME_H_

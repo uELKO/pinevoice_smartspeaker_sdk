@@ -1,37 +1,32 @@
 # PineVoice SDK — TODO
 
-## OTA-Firmware-Update (über MQTT/HA getriggert)
+## OTA-Firmware-Update
 
-Noch nicht begonnen. Grobschätzung: 3-5 Tage, größter Unsicherheitsfaktor ist die
-Hardware-Validierung (nicht die Codemenge).
+**Gebaut (2026-12-30), kompiliert, noch NICHT auf dem Gerät getestet.** Der erste
+Flash mit OTA-Code muss noch per USB erfolgen.
 
-Vorhanden, aber nicht verdrahtet:
-- Partitionstabelle hat bereits echte A/B-Slots für "FW"
-  (`boards/bl606p_pinevoice_e907/configs/partition.toml`: address0=0x10000,
-  address1=0x77C000, je 0x76C000)
-- `components/bootab` — A/B-Boot-/Slot-Switching-Logik
-- `components/fota` — FOTA-Client (URL-Download, Verify, Events)
+- `solutions/pinevoice_fw_e907/app/src/ota/`: lädt das Image per HTTP komplett in
+  den RAM, prüft SHA-256, schreibt den inaktiven Slot mit Rücklesen und schaltet
+  über `hal_boot2_update_ptable()` um. `components/bootab`/`fota` passen nicht zu
+  Boot2 (anderes Tabellenformat) und werden nicht benutzt.
+- Image: `tools/flashtool/chips/bl606p/ota/FW_OTA.bin`, entsteht bei jedem Build und
+  ist byte-identisch mit dem USB-Image. Bereitstellen: `tools/ota_push.py <Geräte-IP>`.
+- Auslösen: Konsole `ota <url> <sha256>` oder MQTT `pinevoice/<mac>/ota/set` mit
+  demselben Inhalt; Status in `pinevoice/<mac>/ota/state`.
+- Rollback: Ein neues Image gilt erst als gut, wenn HA sich verbunden hat. Sonst
+  Neustart nach 5 min und nach 3 Versuchen zurück auf den alten Slot.
 
-Fehlt:
-- `app_fota_start()` hat keine Implementierung; Aufruf in
-  `solutions/pinevoice_fw_e907/app/src/wifi/app_net.c` steht hinter
-  `#if defined(APP_FOTA_EN) && APP_FOTA_EN`, das nirgends definiert ist (toter Code)
-- MQTT-Trigger für Update-URL (analog zum bestehenden Restart-Befehl der
-  HA-Device-Card)
-- `package.sh` erzeugt kein `.ota`-Update-Image, nur ein Flat-Zip für Vollflash
-
-Offene Fragen vor Umsetzung:
-- Boot2 (`bootimgs/boot2_isp_release.bin`, vorgefertigte Binärdatei, nicht aus
-  diesem Repo gebaut) — schaltet sie den A/B-Slot über `bootab` wirklich sauber
-  um? Nie in diesem Fork getestet. Risiko: unbootbares Gerät bei Fehlschlag,
-  Recovery nur über UART.
-- FW-Partition hat `security = 1` gesetzt — vermutlich Secure-Boot/Signatur-Pflicht.
-  Muss geklärt werden, wie aktuell signiert wird, sonst schlägt
-  `fota_verify.c` beim neu heruntergeladenen Image fehl.
-
-Sinnvoller Ansatz: MQTT-Befehl mit Firmware-URL → `fota_open()`/`fota_download()`
-→ verifizieren → `bootab` schaltet Slot um → Reboot. Optional später: HA-natives
-`update`-Entity via MQTT Discovery statt Custom-Trigger.
+Offen:
+- Hardware-Test: Slotwechsel hin und zurück, absichtlich falsche Prüfsumme, Rollback.
+- Stürzt ein Image ab, bevor `ota_boot_check()` läuft (KV-Init), hilft der Rollback
+  nicht. Dann nur USB.
+- Images sind unsigniert (`sign=0`), Boot2 prüft keinen Hash (`hash_ignore=1`). Wer auf
+  den MQTT-Broker schreiben darf, kann Firmware aufspielen. Broker-Adresse wird nach
+  der ersten Anmeldung gepinnt (KV `mqtt_broker`, bei Umzug löschen). Besser: Signatur.
+- Slot B überschreibt die Hersteller-Testfirmware (`mfg`, gleiche Adresse).
+- Die media-Partition (Wake-Word-Modell, Töne) wird nicht mit aktualisiert.
+- Wyoming-Wiedergabe: FIFO kann beim Abbrechen freigegeben werden, während
+  `snd_on_data()` noch schreibt (Codex-Review). Betrifft den ESPHome-Pfad nicht.
 
 ## Barge-in: Wake-Word während TTS-Wiedergabe / paralleles Zuhören während Musik
 
