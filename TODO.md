@@ -5,12 +5,13 @@
 1. **Schneller antworten**: HA-Sprechpausen-Erkennung auf "aggressive": Median 1,4 s statt 1,9 s, Pausen
    bis 0,6 s werden noch richtig verstanden, längere ungeprüft.
 2. **Timer**: läuft (0.9.4). Offen: eigener Klingelton, Restzeit am LED-Ring, Wecker, Erinnerungen.
-3. **Wake-Word während Wiedergabe**: Speex-AEC läuft auf dem C906 (0.9.4, `app/dummy/aec.c`).
-   Kanal 3 der Aufnahme ist die Lautsprecher-Referenz: Laufzeit 3..14 Samples, keine Drift,
-   Kohärenz 0,87..0,93; am PC 15..18 dB Echodämpfung. Auf dem Gerät bei laufendem Hörbuch 4/6 normal,
-   1/4 leise. Offen: Abstimmung (Restecho, Referenzpegel, zweites Mikrofon).
-4. **Leise/verschiedene Stimmen**: Mikrofone +24 dB (digital, die "analoge" Verstärkung wirkt bei PDM nicht).
-   Leise Versuche 20/24 statt 14/29. Offen: Schwelle, deutsches Modell.
+3. **Wake-Word während Wiedergabe**: läuft (0.9.5). SpeexDSP in Fließkomma aus Quellen
+   (C906 `app/speexdsp`), 40 ms Filter, Referenz = Aufnahmekanal 3, Mikrofon 2 (10 dB weniger Echo).
+   Auf dem Gerät 10/10 während Hörbuch (0.9.4: 5/10), Antworten lassen sich unterbrechen (3/3).
+   Viele Treffer liegen dabei nur knapp über der Schwelle 0,7. Offen: laute Wiedergabe, Musik, Abstand im Raum.
+4. **Leise/verschiedene Stimmen**: Mikrofone +24 dB (digital, die "analoge" Verstärkung wirkt bei PDM nicht),
+   Schwelle 0,7 statt 0,9 (`WAKE_CUTOFF`): 9/9 leise Versuche samt Text. Fehlauslösungen offline 0 in 1,5 h.
+   Offen: Alltagstest mit echten Stimmen, deutsches Modell.
 5. **Musik**: Media-Player-Entität für Music Assistant, noch nicht begonnen.
 6. **Mehrere PineVoices**: das Gerät mit dem lautesten Wake-Word antwortet. Idee: UDP-Multicast-Wahl mit
    Pegel vor der AGC, ca. 100 ms Fenster, ohne bekannte Nachbarn sofort. Noch nicht begonnen.
