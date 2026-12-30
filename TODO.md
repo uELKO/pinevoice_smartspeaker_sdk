@@ -10,7 +10,7 @@
    Kohärenz 0,87..0,93; am PC 15..18 dB Echodämpfung. Auf dem Gerät bei laufendem Hörbuch 4/6 normal,
    1/4 leise. Offen: Abstimmung (Restecho, Referenzpegel, zweites Mikrofon).
 4. **Leise/verschiedene Stimmen**: Mikrofone +24 dB (digital, die "analoge" Verstärkung wirkt bei PDM nicht).
-   Leise Versuche 20/24 statt 18/33. Offen: Schwelle, deutsches Modell.
+   Leise Versuche 20/24 statt 14/29. Offen: Schwelle, deutsches Modell.
 5. **Musik**: Media-Player-Entität für Music Assistant, noch nicht begonnen.
 6. **Mehrere PineVoices**: das Gerät mit dem lautesten Wake-Word antwortet. Idee: UDP-Multicast-Wahl mit
    Pegel vor der AGC, ca. 100 ms Fenster, ohne bekannte Nachbarn sofort. Noch nicht begonnen.
