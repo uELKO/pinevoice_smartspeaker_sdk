@@ -23,7 +23,9 @@ extern "C" {
 #define DEF_AUDIO_ANALOG_GAIN_INPUT2      (33)//33db,   check 0 ? or 6~42(step 3 db)
 #define DEF_AUDIO_ANALOG_GAIN_INPUT3      (0) // 0db,   check 0 ? or 6~42(step 3 db)
 
-#define DEF_AUDIO_DIGITAL_VOLUME_INPUT1   (0)
+/* dB, applied to all three inputs. PineVoice's PDM microphones ignore the
+ * analog gain; at 0 dB quiet speech is only a few LSB (measured 2026-12-30). */
+#define DEF_AUDIO_DIGITAL_VOLUME_INPUT1   (24)
 #define DEF_AUDIO_DIGITAL_VOLUME_INPUT2   (0)
 #define DEF_AUDIO_DIGITAL_VOLUME_INPUT3   (0)
 

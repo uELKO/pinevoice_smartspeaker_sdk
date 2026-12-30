@@ -1,5 +1,23 @@
 # PineVoice SDK — TODO
 
+## Roadmap "so nah wie möglich an Alexa" (beschlossen 2026-12-30)
+
+1. **Schneller antworten**: HA-Sprechpausen-Erkennung auf "aggressive": Median 1,4 s statt 1,9 s, Pausen
+   bis 0,6 s werden noch richtig verstanden, längere ungeprüft.
+2. **Timer**: läuft (0.9.4). Offen: eigener Klingelton, Restzeit am LED-Ring, Wecker, Erinnerungen.
+3. **Wake-Word während Wiedergabe**: Speex-AEC läuft auf dem C906 (0.9.4, `app/dummy/aec.c`).
+   Kanal 3 der Aufnahme ist die Lautsprecher-Referenz: Laufzeit 3..14 Samples, keine Drift,
+   Kohärenz 0,87..0,93; am PC 15..18 dB Echodämpfung. Auf dem Gerät bei laufendem Hörbuch 4/6 normal,
+   1/4 leise. Offen: Abstimmung (Restecho, Referenzpegel, zweites Mikrofon).
+4. **Leise/verschiedene Stimmen**: Mikrofone +24 dB (digital, die "analoge" Verstärkung wirkt bei PDM nicht).
+   Leise Versuche 20/24 statt 18/33. Offen: Schwelle, deutsches Modell.
+5. **Musik**: Media-Player-Entität für Music Assistant, noch nicht begonnen.
+6. **Mehrere PineVoices**: das Gerät mit dem lautesten Wake-Word antwortet. Idee: UDP-Multicast-Wahl mit
+   Pegel vor der AGC, ca. 100 ms Fenster, ohne bekannte Nachbarn sofort. Noch nicht begonnen.
+
+Bekannt: Die ersten Fragen direkt nach einem Neustart liefern manchmal keinen Text. `record stop` schaltet den
+Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal pro Boot.
+
 ## OTA-Firmware-Update
 
 **Läuft (2026-12-30), auf PineVoice 1 getestet:** Update A→B und B→A, ausgelöst per

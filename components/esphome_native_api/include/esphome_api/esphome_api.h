@@ -78,6 +78,13 @@ typedef void (*esphome_api_announce_cb_t)(const char *media_id, const char *prea
 void esphome_api_set_announce_callback(esphome_api_announce_cb_t cb);
 bool esphome_api_send_announce_finished(bool success);
 
+// Called for every VoiceAssistantTimerEventResponse; event is ESPB_VA_TIMER_*.
+// Strings are only valid during the call. Setting it makes the device
+// advertise timer support, so call it before esphome_api_start().
+typedef void (*esphome_api_timer_cb_t)(uint32_t event, const char *id, const char *name,
+                                       uint32_t seconds_left, bool active);
+void esphome_api_set_timer_callback(esphome_api_timer_cb_t cb);
+
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
 uint32_t esphome_api_get_peer_addr(void);

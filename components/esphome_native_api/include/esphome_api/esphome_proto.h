@@ -28,6 +28,7 @@
 #define ESPB_MSG_VOICE_ASSISTANT_RESPONSE       91
 #define ESPB_MSG_VOICE_ASSISTANT_EVENT_RESPONSE 92
 #define ESPB_MSG_VOICE_ASSISTANT_AUDIO          106
+#define ESPB_MSG_VOICE_ASSISTANT_TIMER_EVENT    115
 #define ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_REQ   119
 #define ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_DONE  120
 #define ESPB_MSG_VOICE_ASSISTANT_CONFIG_REQUEST 121
@@ -97,6 +98,19 @@
 // --- VoiceAssistantAudio (both directions) field numbers --
 #define ESPB_VA_AUDIO_F_DATA 1
 #define ESPB_VA_AUDIO_F_END  2
+
+// --- VoiceAssistantTimerEventResponse (server->device) field numbers --
+#define ESPB_VA_TIMER_F_EVENT_TYPE    1
+#define ESPB_VA_TIMER_F_ID            2
+#define ESPB_VA_TIMER_F_NAME          3
+#define ESPB_VA_TIMER_F_TOTAL_SECONDS 4
+#define ESPB_VA_TIMER_F_SECONDS_LEFT  5
+#define ESPB_VA_TIMER_F_IS_ACTIVE     6
+// VoiceAssistantTimerEvent enum
+#define ESPB_VA_TIMER_STARTED   0
+#define ESPB_VA_TIMER_UPDATED   1
+#define ESPB_VA_TIMER_CANCELLED 2
+#define ESPB_VA_TIMER_FINISHED  3
 
 // --- VoiceAssistantAnnounceRequest (server->device) field numbers --
 #define ESPB_VA_ANNOUNCE_F_MEDIA_ID             1

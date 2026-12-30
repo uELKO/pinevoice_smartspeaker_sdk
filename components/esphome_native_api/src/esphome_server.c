@@ -34,6 +34,7 @@ static volatile uint32_t s_va_flags = 0;
 static volatile uint32_t s_peer_addr = 0;
 static esphome_api_subscription_cb_t s_subscription_cb = NULL;
 static esphome_api_announce_cb_t s_announce_cb = NULL;
+static esphome_api_timer_cb_t s_timer_cb = NULL;
 
 // Single-connection model (see esphome_server_task) -- connfd of the one
 // currently connected client, or -1 if none. Lets esphome_api_send_voice_
@@ -64,6 +65,11 @@ void esphome_api_set_subscription_callback(esphome_api_subscription_cb_t cb)
 void esphome_api_set_announce_callback(esphome_api_announce_cb_t cb)
 {
     s_announce_cb = cb;
+}
+
+void esphome_api_set_timer_callback(esphome_api_timer_cb_t cb)
+{
+    s_timer_cb = cb;
 }
 
 uint32_t esphome_api_get_peer_addr(void)
@@ -285,6 +291,38 @@ bool esphome_api_send_voice_assistant_audio(const uint8_t *data, size_t len, boo
     return send_message(&io, ESPB_MSG_VOICE_ASSISTANT_AUDIO, buf, n);
 }
 
+static void handle_timer_event(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    uint32_t event = ESPB_VA_TIMER_STARTED; // proto3 omits the zero value
+    uint32_t left = 0;
+    bool active = false;
+    char id[65] = {0};
+    char name[33] = {0};
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.wire_type == PB_WIRE_TYPE_LEN) {
+            if (f.field_number == ESPB_VA_TIMER_F_ID) {
+                pb_field_to_cstr(&f, id, sizeof(id));
+            } else if (f.field_number == ESPB_VA_TIMER_F_NAME) {
+                pb_field_to_cstr(&f, name, sizeof(name));
+            }
+        } else if (f.wire_type == PB_WIRE_TYPE_VARINT) {
+            if (f.field_number == ESPB_VA_TIMER_F_EVENT_TYPE) {
+                event = (uint32_t)f.varint_value;
+            } else if (f.field_number == ESPB_VA_TIMER_F_SECONDS_LEFT) {
+                left = (uint32_t)f.varint_value;
+            } else if (f.field_number == ESPB_VA_TIMER_F_IS_ACTIVE) {
+                active = f.varint_value != 0;
+            }
+        }
+    }
+    if (s_timer_cb) {
+        s_timer_cb(event, id, name, left, active);
+    }
+}
+
 static void handle_announce(const uint8_t *payload, size_t len)
 {
     pb_reader_t r;
@@ -398,7 +436,7 @@ static void handle_device_info(esphome_frame_io_t *io)
     // add the actual VoiceAssistantRequest/Event flow; no behavior yet.
     uint32_t va_flags = ESPB_VA_FEATURE_VOICE_ASSISTANT | ESPB_VA_FEATURE_SPEAKER |
                          ESPB_VA_FEATURE_API_AUDIO | ESPB_VA_FEATURE_ANNOUNCE |
-                         ESPB_VA_FEATURE_START_CONVERSATION;
+                         ESPB_VA_FEATURE_START_CONVERSATION | (s_timer_cb ? ESPB_VA_FEATURE_TIMERS : 0);
     pbw_write_varint_field(buf, sizeof(buf), &n, ESPB_DEVINFO_F_VOICE_ASSISTANT_FEAT_FLAGS, va_flags);
     send_message(io, ESPB_MSG_DEVICE_INFO_RESPONSE, buf, n);
 }
@@ -450,6 +488,9 @@ static void handle_connection(int connfd)
             break;
         case ESPB_MSG_SUBSCRIBE_VOICE_ASSISTANT_REQ:
             handle_subscribe_voice_assistant(&io, rx_buf, payload_len);
+            break;
+        case ESPB_MSG_VOICE_ASSISTANT_TIMER_EVENT:
+            handle_timer_event(rx_buf, payload_len);
             break;
         case ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_REQ:
             handle_announce(rx_buf, payload_len);
