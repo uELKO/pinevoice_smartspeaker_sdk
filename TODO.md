@@ -2,8 +2,11 @@
 
 ## OTA-Firmware-Update
 
-**Gebaut (2026-12-30), kompiliert, noch NICHT auf dem Gerät getestet.** Der erste
-Flash mit OTA-Code muss noch per USB erfolgen.
+**Läuft (2026-12-30), auf PineVoice 1 getestet:** Update A→B und B→A, ausgelöst per
+Konsole und per MQTT über HA (ca. 30 s), falsche Prüfsumme wird abgelehnt, ein nie
+bestätigtes Image geht nach 3 Starts zurück auf den alten Slot. Geräte ohne OTA-Code
+brauchen einmal USB mit gehaltener Taste (`ispboot if` ersetzt das nicht, USB wird
+danach nicht erkannt).
 
 - `solutions/pinevoice_fw_e907/app/src/ota/`: lädt das Image per HTTP komplett in
   den RAM, prüft SHA-256, schreibt den inaktiven Slot mit Rücklesen und schaltet
@@ -17,7 +20,9 @@ Flash mit OTA-Code muss noch per USB erfolgen.
   Neustart nach 5 min und nach 3 Versuchen zurück auf den alten Slot.
 
 Offen:
-- Hardware-Test: Slotwechsel hin und zurück, absichtlich falsche Prüfsumme, Rollback.
+- Während des Schreibens (ca. 22 s) gehen Mikrofondaten verloren ("Data not processed").
+- Nach einem Rollback meldet der Status "rolled back by bootloader", auch wenn die
+  Firmware selbst zurückgeschaltet hat.
 - Stürzt ein Image ab, bevor `ota_boot_check()` läuft (KV-Init), hilft der Rollback
   nicht. Dann nur USB.
 - Images sind unsigniert (`sign=0`), Boot2 prüft keinen Hash (`hash_ignore=1`). Wer auf
