@@ -339,12 +339,33 @@ Neu zu bauen:
    - Persistenz-Entscheidung: aktuell bewusst flüchtig (siehe oben) — bevor
      ESPHome dauerhaft Standard wird, müsste diese Entscheidung nochmal
      bewusst getroffen werden (z. B. per KV, sobald genug Vertrauen besteht)
-6. **Follow-up-Logik**: bei `INTENT_END` mit `continue_conversation=1` die
-   `conversation_id` merken, nach Ende der Wiedergabe automatisch neues
-   `VoiceAssistantRequest` mit `USE_VAD` (ohne Wake-Word) + derselben
-   `conversation_id` schicken.
+6. **Follow-up-Logik** — **gebaut (2026-09-28)**, noch nicht sauber End-to-
+   End verifiziert. `va_test_event_cb()` merkt sich `conversation_id` und
+   `continue_conversation` aus `INTENT_END`; `va_test_player_event()`s
+   `PLAYER_EVENT_FINISH` löst danach automatisch ein neues
+   `VoiceAssistantRequest` mit `USE_VAD` (kein Wake-Word) + derselben
+   `conversation_id` aus (`esphome_followup_trigger()`, läuft über denselben
+   `esphome_wake`-Worker-Task wie echte Wake-Words). Erster Live-Test
+   ("stelle einen Timer") lief in eine sehr lange, mehrsätzige HA-Antwort
+   hinein (siehe Timer-Punkt unten) — das Gerät wurde vermutlich währenddessen
+   vom Nutzer power-gecycelt (in der Annahme, es hänge), was
+   `s_esphome_wake_enabled` planmäßig auf Wyoming zurücksetzte, bevor die
+   Wiedergabe je fertig wurde — der neue Follow-up-Pfad kam dadurch gar nicht
+   zum Test. Noch offen: sauberer Test mit einer kurzen Rückfrage (z. B. die
+   Helligkeits-Rückfrage unten, die deutlich kürzer ist).
 7. **Announce-Äquivalent**: `VoiceAssistantAnnounceRequest` behandeln
    (entspricht Wyomings audio-start/chunk/stop, das wir schon nutzen).
+8. **Timer-Unterstützung fehlt** (2026-09-28 entdeckt, User-Wunsch: "das
+   kommt auf die todo"): `esphome_run_voice_assistant_session()`s
+   `DeviceInfoResponse` (in `esphome_server.c`) setzt aktuell
+   `ESPB_VA_FEATURE_VOICE_ASSISTANT | SPEAKER | API_AUDIO | ANNOUNCE |
+   START_CONVERSATION` — bewusst **ohne** `ESPB_VA_FEATURE_TIMERS`. HA lehnt
+   Timer-Anfragen deshalb korrekterweise ab ("Ich kann keine Timer starten").
+   Um das zu unterstützen: Feature-Flag setzen + `VoiceAssistantTimerEventResponse`
+   (msg 115, Felder: `event_type`/`timer_id`/`name`/`total_seconds`/
+   `seconds_left`/`is_active` — noch nicht in `esphome_proto.h` definiert)
+   behandeln, plus lokale Timer-Verwaltung (Ablauf-Sound, evtl. LED-Anzeige).
+   Nicht trivial, eigener Punkt für sich.
 
 Bleibt unverändert wiederverwendbar:
 - `microwakeword` (Wake-Word-Erkennung, C906) — protokollunabhängig
