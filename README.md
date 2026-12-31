@@ -11,7 +11,7 @@ PineVoice's CPU - BL606P, contains three RISC-V cores. We use only two of them, 
 
 # Setting up a PineVoice
 
-You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.8, the wake word is "Alexa".
+You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.11, the wake word is "Alexa".
 
 ## 1. WiFi (Improv over Bluetooth)
 
@@ -21,7 +21,7 @@ You need Home Assistant with a working voice assistant (Settings → Voice assis
 
 If Home Assistant has a Bluetooth adapter in range, it may offer the same setup under Settings → Devices & services.
 
-To change the network later, connect the PineVoice to a computer over USB, open the serial console (2000000 baud) and run `kv erase`, then `reboot`. This erases all settings, including MQTT and the volume.
+To change the network later, hold the dot button for 6 seconds. The PineVoice restarts in WiFi setup, then repeat steps 2 and 3. To cancel, unplug it and plug it in again; the stored network is kept.
 
 ## 2. Home Assistant (ESPHome)
 
@@ -29,7 +29,7 @@ To change the network later, connect the PineVoice to a computer over USB, open 
 2. Ignore the **Wyoming** entry that is discovered as well. It belongs to the older protocol.
 3. On the device page choose the assistant. "Finished speaking detection" set to *Aggressive* makes answers about half a second faster.
 
-Say "Alexa" and ask for the time. The center button also starts listening, and stops an answer or a ringing timer.
+Say "Alexa" and ask for the time. The center button also starts listening, and stops an answer or a ringing timer. The dot button pauses and resumes music. Pressed twice it sends the event `double_press` to Home Assistant, which an automation can use to skip to the next track.
 
 ## 3. MQTT (optional)
 

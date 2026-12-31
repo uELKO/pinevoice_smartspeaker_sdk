@@ -36,7 +36,7 @@
    wie das Liedende. Begrenzer ab Lautstärke 50 (`snd_out_effect()`), rund 6 dB lauter bei 100.
 6. **Alltagskomfort**: "Nicht stören" (ESPHome-Schalter, 0.9.10), nachts leiser (HA-Automation 22 bis 7 Uhr),
    Punkt-Taste: kurz Musik Pause/Weiter, zweimal kurz nächster Titel (ESPHome-Event + HA-Automation, 0.9.11),
-   6 s halten WLAN neu einrichten (Taste noch von Hand prüfen).
+   6 s halten WLAN neu einrichten (Drücken von Hand geprüft, WLAN-Modus per Konsole).
    Zähler für den Küchentest (0.9.11, `app/src/call_stats`): Aufrufe, mit/ohne Befehl, Fehler, fast erkannt
    (Wakeword-Score 0,4 bis 0,7, vom C906) und wiederholt (Aufruf bis 10 s nach "fast erkannt"). Beginnen bei jedem
    Neustart bei 0, HA summiert. Neue IPC-Meldungen müssen auch in `alg_pcm_input/pcm_input.c` eingetragen werden.
