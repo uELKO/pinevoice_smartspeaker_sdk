@@ -113,6 +113,12 @@ bool esphome_api_request_time(void);
 typedef void (*esphome_api_alarms_cb_t)(const char *alarms);
 void esphome_api_set_alarms_callback(esphome_api_alarms_cb_t cb);
 
+// "Do not disturb" switch entity. Set the callback before esphome_api_start();
+// it runs on the connection's own task. The state is remembered and sent.
+typedef void (*esphome_api_dnd_cb_t)(bool on);
+void esphome_api_set_dnd_callback(esphome_api_dnd_cb_t cb);
+void esphome_api_set_dnd_state(bool on);
+
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
 uint32_t esphome_api_get_peer_addr(void);

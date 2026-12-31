@@ -24,6 +24,9 @@
 #define ESPB_MSG_LIST_ENTITIES_REQUEST          11
 #define ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE    19
 #define ESPB_MSG_SUBSCRIBE_STATES_REQUEST       20
+#define ESPB_MSG_LIST_ENTITIES_SWITCH           17
+#define ESPB_MSG_SWITCH_STATE                   26
+#define ESPB_MSG_SWITCH_COMMAND                 33
 #define ESPB_MSG_GET_TIME_REQUEST               36
 #define ESPB_MSG_GET_TIME_RESPONSE              37
 #define ESPB_MSG_LIST_ENTITIES_SERVICES         41
@@ -128,6 +131,14 @@
 
 // --- VoiceAssistantAnnounceFinished (device->server) field numbers --
 #define ESPB_VA_ANNOUNCE_DONE_F_SUCCESS 1
+
+// --- ListEntitiesSwitchResponse, SwitchStateResponse, SwitchCommandRequest --
+#define ESPB_SWITCH_LIST_F_OBJECT_ID 1
+#define ESPB_SWITCH_LIST_F_KEY       2 // fixed32
+#define ESPB_SWITCH_LIST_F_NAME      3
+#define ESPB_SWITCH_LIST_F_ICON      5
+#define ESPB_SWITCH_F_KEY   1 // fixed32
+#define ESPB_SWITCH_F_STATE 2
 
 // --- GetTimeResponse (client->device) field numbers --
 #define ESPB_TIME_F_EPOCH 1 // fixed32

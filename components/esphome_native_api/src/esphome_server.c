@@ -39,6 +39,9 @@ static esphome_api_media_command_cb_t s_media_cb = NULL;
 static esphome_api_time_cb_t s_time_cb = NULL;
 static esphome_api_alarms_cb_t s_alarms_cb = NULL;
 #define ESPB_SET_ALARMS_KEY 0x414C524Du
+static esphome_api_dnd_cb_t s_dnd_cb = NULL;
+static volatile bool s_dnd = false;
+#define ESPB_DND_KEY 0x444E4421u
 
 // Only one entity exists, so any constant works as its key.
 #define ESPB_MEDIA_PLAYER_KEY 0x50494E45u
@@ -453,8 +456,60 @@ static void handle_execute_service(const uint8_t *payload, size_t len)
     }
 }
 
+static void send_dnd_state(int connfd)
+{
+    uint8_t buf[16];
+    size_t n = 0;
+    pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_SWITCH_F_KEY, ESPB_DND_KEY);
+    pbw_write_bool_field(buf, sizeof(buf), &n, ESPB_SWITCH_F_STATE, s_dnd);
+    esphome_frame_io_t io = { .fd = connfd };
+    send_message(&io, ESPB_MSG_SWITCH_STATE, buf, n);
+}
+
+void esphome_api_set_dnd_callback(esphome_api_dnd_cb_t cb)
+{
+    s_dnd_cb = cb;
+}
+
+void esphome_api_set_dnd_state(bool on)
+{
+    s_dnd = on;
+    int connfd = s_active_connfd;
+    if (connfd >= 0 && s_states_subscribed) {
+        send_dnd_state(connfd);
+    }
+}
+
+static void handle_switch_command(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    uint32_t key = 0;
+    bool on = false; // off is omitted on the wire
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.field_number == ESPB_SWITCH_F_KEY && f.wire_type == PB_WIRE_TYPE_FIXED32) {
+            key = (uint32_t)f.varint_value;
+        } else if (f.field_number == ESPB_SWITCH_F_STATE && f.wire_type == PB_WIRE_TYPE_VARINT) {
+            on = f.varint_value != 0;
+        }
+    }
+    if (key == ESPB_DND_KEY && s_dnd_cb) {
+        s_dnd_cb(on);
+    }
+}
+
 static void handle_list_entities(esphome_frame_io_t *io)
 {
+    if (s_dnd_cb) {
+        uint8_t buf[96];
+        size_t n = 0;
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SWITCH_LIST_F_OBJECT_ID, "do_not_disturb");
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_SWITCH_LIST_F_KEY, ESPB_DND_KEY);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SWITCH_LIST_F_NAME, "Nicht stören");
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SWITCH_LIST_F_ICON, "mdi:minus-circle");
+        send_message(io, ESPB_MSG_LIST_ENTITIES_SWITCH, buf, n);
+    }
     if (s_alarms_cb) {
         uint8_t arg[24], buf[64];
         size_t an = 0, n = 0;
@@ -696,9 +751,15 @@ static void handle_connection(int connfd)
             break;
         case ESPB_MSG_SUBSCRIBE_STATES_REQUEST:
             s_states_subscribed = true;
+            if (s_dnd_cb) {
+                send_dnd_state(connfd);
+            }
             if (s_media_cb) {
                 send_media_state(connfd);
             }
+            break;
+        case ESPB_MSG_SWITCH_COMMAND:
+            handle_switch_command(rx_buf, payload_len);
             break;
         case ESPB_MSG_GET_TIME_RESPONSE:
             handle_time(rx_buf, payload_len);

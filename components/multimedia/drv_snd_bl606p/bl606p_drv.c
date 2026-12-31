@@ -276,10 +276,36 @@ uint8_t g_csi_data[DUMP_DATA_LEN];
 int g_csi_len;
 #endif
 
+/* The application may change the audio on its way out. Returns false if it does
+ * not want to right now. With commit == 0 it must not keep any state, because
+ * the output may accept less than offered. */
+__attribute__((weak)) int snd_out_effect(const int16_t *in, int16_t *out, int frames, int channels, int commit)
+{
+    return 0;
+}
+
+#define EFFECT_BYTES 4096
+
 static int pcm_send(msp_pcm_t *pcm, void *data, int len)
 {
     playback_t *playback = (playback_t *)pcm->hdl;
-    int ret = csi_codec_output_write_async(playback->hdl, (uint8_t *)data, len);
+    int ret;
+    const int channels = playback->params.channels;
+    const int frame = channels * 2;
+
+    if (playback->params.sample_bits == 16 && channels > 0 && len >= frame) {
+        static int16_t out[EFFECT_BYTES / 2];
+        int n = len < EFFECT_BYTES ? len : EFFECT_BYTES;
+        n -= n % frame;
+        if (snd_out_effect((const int16_t *)data, out, n / frame, channels, 0)) {
+            ret = csi_codec_output_write_async(playback->hdl, (uint8_t *)out, n);
+            if (ret > 0) {
+                snd_out_effect((const int16_t *)data, out, ret / frame, channels, 1);
+            }
+            return ret;
+        }
+    }
+    ret = csi_codec_output_write_async(playback->hdl, (uint8_t *)data, len);
 
 #ifdef DUMP_DATA_FEATURE
     if (ret + g_csi_len > DUMP_DATA_LEN) {

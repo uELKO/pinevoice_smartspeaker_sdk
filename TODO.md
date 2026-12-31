@@ -30,9 +30,12 @@
 3. **Wecker auf dem Gerät**: erledigt (0.9.9, `app/src/alarms`). HA schickt die Weckzeiten über die Aktion
    `esphome.<gerät>_set_alarms` (Epoch-Sekunden, kommagetrennt), das Gerät speichert sie und klingelt mit eigener Uhr
    (HA, sonst NTP), lauter werdend. Getestet mit getrenntem HA nach Neustart. Ton ist noch der normale Gong.
-4. **Rückfragen ohne neues Wake-Word** gründlich testen.
-5. **Musik robuster**: nach Aussetzern weiterspielen, Begrenzer für mehr Lautstärke.
-6. **Alltagskomfort**: nachts leiser, "Nicht stören", WLAN per Tastenkombination neu einrichten.
+4. **Rückfragen ohne neues Wake-Word**: geht (Timer-Rückfrage, Quiz). Offen: Stille oder Gespräch im Raum danach.
+5. **Musik robuster**: erledigt (0.9.10). Der Player merkt nicht, wenn keine Daten mehr kommen; nach 8 s ohne Ton
+   startet `media_player.c` den Stream neu (bis 5x, wartet 5 min auf WLAN). Ein sauber geschlossener Stream sieht aus
+   wie das Liedende. Begrenzer ab Lautstärke 50 (`snd_out_effect()`), rund 6 dB lauter bei 100.
+6. **Alltagskomfort**: "Nicht stören" (ESPHome-Schalter, 0.9.10), nachts leiser (HA-Automation 22 bis 7 Uhr),
+   vierte Taste: kurz Musik Pause/Weiter, 6 s halten WLAN neu einrichten (Taste noch von Hand prüfen).
 7. Später: Mischer (Musik leiser statt Pause), signierte Updates, geschützte Einrichtungsseite, verschlüsselte API,
    Stimmen unterscheiden (auf dem Server).
 
