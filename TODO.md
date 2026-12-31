@@ -20,8 +20,24 @@
    UDP 42871, 200 ms Fenster, Pegel vor der AGC aus dem C906). Zwei Geräte, 17 Rufe: nie zwei Antworten,
    11 von 12 seitlichen Rufen beim näheren Gerät. Offen: sprechendes Gerät unterbrechen, Timer mit zwei Geräten.
 
-Bekannt: Die ersten Fragen direkt nach einem Neustart liefern manchmal keinen Text. `record stop` schaltet den
-Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal pro Boot.
+### Nächste Schritte (mit Codex abgestimmt, 2026-12-31): Zuverlässigkeit vor neuen Funktionen
+
+1. **Küchentest mit echten Stimmen**, 1 bis 5 m, Dunstabzug, Wasser, Musik. Maßstab: "Alexa, Musik aus" aus 3 m bei
+   laufender Musik im ersten Anlauf. Vorher Fehlversuche und Auslösungen mitzählen.
+2. **Aussetzer**: erledigt (0.9.9). HA erkennt Befehle unter 0,3 s nicht und wartete 15 s; das Gerät meldet das
+   Satzende jetzt selbst (`wake_level_speaking()` im C906): "Lauter" 1,1 s statt 4 bis 15 s. Nach einem Neustart
+   braucht HA bis zu ca. 25 s, um sich zu verbinden.
+3. **Wecker auf dem Gerät**: erledigt (0.9.9, `app/src/alarms`). HA schickt die Weckzeiten über die Aktion
+   `esphome.<gerät>_set_alarms` (Epoch-Sekunden, kommagetrennt), das Gerät speichert sie und klingelt mit eigener Uhr
+   (HA, sonst NTP), lauter werdend. Getestet mit getrenntem HA nach Neustart. Ton ist noch der normale Gong.
+4. **Rückfragen ohne neues Wake-Word** gründlich testen.
+5. **Musik robuster**: nach Aussetzern weiterspielen, Begrenzer für mehr Lautstärke.
+6. **Alltagskomfort**: nachts leiser, "Nicht stören", WLAN per Tastenkombination neu einrichten.
+7. Später: Mischer (Musik leiser statt Pause), signierte Updates, geschützte Einrichtungsseite, verschlüsselte API,
+   Stimmen unterscheiden (auf dem Server).
+
+Bekannt: `record stop` schaltet den Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal
+pro Boot. Quellen nie während eines laufenden Builds ändern, SCons behält sonst alte Objekte.
 
 ## OTA-Firmware-Update
 

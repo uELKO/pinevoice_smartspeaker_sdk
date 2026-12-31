@@ -102,6 +102,17 @@ void esphome_api_set_media_player_callback(esphome_api_media_command_cb_t cb);
 // ESPB_MEDIA_STATE_*.
 void esphome_api_set_media_player_state(uint32_t state, float volume, bool muted);
 
+// Asks the client for the time; the callback gets the answer (seconds since
+// 1970) on the connection's own task. Returns false without a connection.
+typedef void (*esphome_api_time_cb_t)(uint32_t epoch);
+void esphome_api_set_time_callback(esphome_api_time_cb_t cb);
+bool esphome_api_request_time(void);
+
+// Action "set_alarms" with one text argument "alarms". Set before
+// esphome_api_start(). The text is only valid during the call.
+typedef void (*esphome_api_alarms_cb_t)(const char *alarms);
+void esphome_api_set_alarms_callback(esphome_api_alarms_cb_t cb);
+
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
 uint32_t esphome_api_get_peer_addr(void);

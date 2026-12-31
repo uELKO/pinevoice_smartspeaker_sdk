@@ -26,6 +26,7 @@
 static voice_t g_voice_priv;
 extern bool DataInput_Init();
 extern void auto_volume_on_ambient_level(float level);
+extern void wyoming_on_speech(bool speaking);
 #define DEBUG_DUMP_PCM_DATA 0
 #if DEBUG_DUMP_PCM_DATA
 volatile uint8_t g_asr_pcm_dump[200*1024];
@@ -62,6 +63,10 @@ static void _mic_input_event(void *priv, int evt, void *data, int size)
 	} else if (evt == AMBIENT_LEVEL_EVENT) {
 		if (size == sizeof(float)) {
 			auto_volume_on_ambient_level(*(float *)data);
+		}
+	} else if (evt == SPEECH_EVENT) {
+		if (size == sizeof(int32_t)) {
+			wyoming_on_speech(*(int32_t *)data != 0);
 		}
 	} else if (evt == SESSION_STOP_EVENT) {
 		g_voice_priv.state = VOICE_STATE_IDLE;

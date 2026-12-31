@@ -36,6 +36,9 @@ static esphome_api_subscription_cb_t s_subscription_cb = NULL;
 static esphome_api_announce_cb_t s_announce_cb = NULL;
 static esphome_api_timer_cb_t s_timer_cb = NULL;
 static esphome_api_media_command_cb_t s_media_cb = NULL;
+static esphome_api_time_cb_t s_time_cb = NULL;
+static esphome_api_alarms_cb_t s_alarms_cb = NULL;
+#define ESPB_SET_ALARMS_KEY 0x414C524Du
 
 // Only one entity exists, so any constant works as its key.
 #define ESPB_MEDIA_PLAYER_KEY 0x50494E45u
@@ -389,8 +392,79 @@ static void write_media_format(uint8_t *buf, size_t cap, size_t *n, uint32_t cha
     pbw_write_submessage_field(buf, cap, n, ESPB_MEDIA_LIST_F_SUPPORTED_FORMATS, fmt, fn);
 }
 
+void esphome_api_set_time_callback(esphome_api_time_cb_t cb)
+{
+    s_time_cb = cb;
+}
+
+void esphome_api_set_alarms_callback(esphome_api_alarms_cb_t cb)
+{
+    s_alarms_cb = cb;
+}
+
+bool esphome_api_request_time(void)
+{
+    int connfd = s_active_connfd;
+    if (connfd < 0 || !s_va_subscribed) {
+        return false;
+    }
+    esphome_frame_io_t io = { .fd = connfd };
+    return send_empty(&io, ESPB_MSG_GET_TIME_REQUEST);
+}
+
+static void handle_time(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.field_number == ESPB_TIME_F_EPOCH && f.wire_type == PB_WIRE_TYPE_FIXED32 && s_time_cb) {
+            s_time_cb((uint32_t)f.varint_value);
+        }
+    }
+}
+
+static void handle_execute_service(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    static char text[512]; // runs only on the connection task
+    uint32_t key = 0;
+    bool has_arg = false;
+    text[0] = '\0'; // an empty text is omitted on the wire
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.field_number == ESPB_EXECUTE_F_KEY && f.wire_type == PB_WIRE_TYPE_FIXED32) {
+            key = (uint32_t)f.varint_value;
+        } else if (f.field_number == ESPB_EXECUTE_F_ARGS && f.wire_type == PB_WIRE_TYPE_LEN) {
+            has_arg = true;
+            pb_reader_t sub;
+            pb_reader_init(&sub, f.bytes_value, f.bytes_len);
+            pb_field_t a;
+            while (pb_reader_next_field(&sub, &a)) {
+                if (a.field_number == ESPB_EXECUTE_ARG_F_STRING && a.wire_type == PB_WIRE_TYPE_LEN) {
+                    pb_field_to_cstr(&a, text, sizeof(text));
+                }
+            }
+        }
+    }
+    if (key == ESPB_SET_ALARMS_KEY && has_arg && s_alarms_cb) {
+        s_alarms_cb(text);
+    }
+}
+
 static void handle_list_entities(esphome_frame_io_t *io)
 {
+    if (s_alarms_cb) {
+        uint8_t arg[24], buf[64];
+        size_t an = 0, n = 0;
+        pbw_write_string_field(arg, sizeof(arg), &an, ESPB_SERVICE_ARG_F_NAME, "alarms");
+        pbw_write_varint_field(arg, sizeof(arg), &an, ESPB_SERVICE_ARG_F_TYPE, ESPB_SERVICE_ARG_TYPE_STRING);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SERVICE_F_NAME, "set_alarms");
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_SERVICE_F_KEY, ESPB_SET_ALARMS_KEY);
+        pbw_write_submessage_field(buf, sizeof(buf), &n, ESPB_SERVICE_F_ARGS, arg, an);
+        send_message(io, ESPB_MSG_LIST_ENTITIES_SERVICES, buf, n);
+    }
     if (s_media_cb) {
         uint8_t buf[ESPB_TX_BUF_SIZE];
         size_t n = 0;
@@ -625,6 +699,12 @@ static void handle_connection(int connfd)
             if (s_media_cb) {
                 send_media_state(connfd);
             }
+            break;
+        case ESPB_MSG_GET_TIME_RESPONSE:
+            handle_time(rx_buf, payload_len);
+            break;
+        case ESPB_MSG_EXECUTE_SERVICE:
+            handle_execute_service(rx_buf, payload_len);
             break;
         case ESPB_MSG_MEDIA_PLAYER_COMMAND:
             handle_media_command(rx_buf, payload_len);

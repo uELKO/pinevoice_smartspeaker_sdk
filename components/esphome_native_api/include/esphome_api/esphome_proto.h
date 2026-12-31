@@ -24,6 +24,10 @@
 #define ESPB_MSG_LIST_ENTITIES_REQUEST          11
 #define ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE    19
 #define ESPB_MSG_SUBSCRIBE_STATES_REQUEST       20
+#define ESPB_MSG_GET_TIME_REQUEST               36
+#define ESPB_MSG_GET_TIME_RESPONSE              37
+#define ESPB_MSG_LIST_ENTITIES_SERVICES         41
+#define ESPB_MSG_EXECUTE_SERVICE                42
 #define ESPB_MSG_LIST_ENTITIES_MEDIA_PLAYER     63
 #define ESPB_MSG_MEDIA_PLAYER_STATE             64
 #define ESPB_MSG_MEDIA_PLAYER_COMMAND           65
@@ -124,6 +128,21 @@
 
 // --- VoiceAssistantAnnounceFinished (device->server) field numbers --
 #define ESPB_VA_ANNOUNCE_DONE_F_SUCCESS 1
+
+// --- GetTimeResponse (client->device) field numbers --
+#define ESPB_TIME_F_EPOCH 1 // fixed32
+
+// --- ListEntitiesServicesResponse (device->client) field numbers --
+#define ESPB_SERVICE_F_NAME 1
+#define ESPB_SERVICE_F_KEY  2 // fixed32
+#define ESPB_SERVICE_F_ARGS 3 // submessage
+#define ESPB_SERVICE_ARG_F_NAME 1
+#define ESPB_SERVICE_ARG_F_TYPE 2
+#define ESPB_SERVICE_ARG_TYPE_STRING 3
+// --- ExecuteServiceRequest (client->device) field numbers --
+#define ESPB_EXECUTE_F_KEY  1 // fixed32
+#define ESPB_EXECUTE_F_ARGS 2 // submessage
+#define ESPB_EXECUTE_ARG_F_STRING 4
 
 // --- ListEntitiesMediaPlayerResponse (device->server) field numbers --
 #define ESPB_MEDIA_LIST_F_OBJECT_ID         1
