@@ -9,6 +9,28 @@ PineVoice's CPU - BL606P, contains three RISC-V cores. We use only two of them, 
 - `solutions/pinevoice_fw_e907` - Contains firmware for main processor. It handles WiFi, BT, audio and Wyoming satellite.
 - `solutions/pinevoice_fw_c906` - Contains firmware for algorithm/DSP processor. It's sole purpose is to run algorithms/processing. So it handles local Wake Word detection.
 
+# Features compared to an Amazon Echo
+
+As of firmware 0.9.11, used with Home Assistant.
+
+| Feature | PineVoice | Notes |
+|---|---|---|
+| Wake word "Alexa" | Yes | Detected on the device |
+| Questions and smart home control | Yes | Depends on the assistant set up in Home Assistant |
+| Interrupting answers and music by voice | Yes | Echo cancellation on the device |
+| Follow-up questions without the wake word | Yes | Only when the assistant asks something back |
+| Timers | Yes | |
+| Alarms | Partly | Stored on the device and ring without Home Assistant; setting them needs your own automation (action `set_alarms`) |
+| Reminders | Partly | As announcements, needs your own automation |
+| Announcements, do not disturb | Yes | |
+| Music, e.g. Spotify | Yes | Through Music Assistant; pauses while you speak |
+| Several devices, only the closest answers | Yes | Compares how loud the wake word arrived |
+| Updates over WiFi | Yes | Started by hand, images are not signed |
+| Music gets quieter instead of pausing | No | |
+| Synchronized music in several rooms | No | |
+| Telling voices apart | No | |
+| Calls and intercom | No | |
+
 # Setting up a PineVoice
 
 You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.11, the wake word is "Alexa".
