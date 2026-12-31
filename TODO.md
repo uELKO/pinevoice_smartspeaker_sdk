@@ -51,6 +51,9 @@
      Stille am Laufen. Ansagen kommen über den Software-Mischer in xav (`mixer_ao`), den es also doch gibt.
    - Ein PI-Regler stellt die Audio-PLL nach (0x20008768, normal 90597, ein Schritt = 11 ppm). Zwei Geräte driften von
      sich aus nur 3 ppm. Konsole: `snapcast` zeigt den Zustand.
+   - Klang (0.9.13): Die geschlossene Player-Bibliothek hat eine eigene Klangkurve (+3 dB bei 180 Hz, bis +10 dB ab
+     5 kHz), auf die der Equalizer abgestimmt ist. Snapcast umgeht sie, deshalb bildet `CURVE` in `snapcast.c` sie nach
+     (mit dem UMIK auf 0,9 dB genau). Das gilt für alles, was am Player vorbei abgespielt wird.
    Stumme Geräte bekommen vom Server keine Musik. Offen: mehrere Stunden am Stück, Räume mit schwachem WLAN.
 
 Bekannt: `record stop` schaltet den Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal

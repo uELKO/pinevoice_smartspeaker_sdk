@@ -11,7 +11,7 @@ PineVoice's CPU - BL606P, contains three RISC-V cores. We use only two of them, 
 
 # Features compared to an Amazon Echo
 
-As of firmware 0.9.12, used with Home Assistant.
+As of firmware 0.9.13, used with Home Assistant.
 
 | Feature | PineVoice | Notes |
 |---|---|---|
@@ -33,7 +33,7 @@ As of firmware 0.9.12, used with Home Assistant.
 
 # Setting up a PineVoice
 
-You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.11, the wake word is "Alexa".
+You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.13, the wake word is "Alexa".
 
 ## 1. WiFi (Improv over Bluetooth)
 
