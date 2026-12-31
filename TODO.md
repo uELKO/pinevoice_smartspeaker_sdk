@@ -16,8 +16,9 @@
    Musik pausiert bei Sprache, Ansage und Timer (kein Mischer). Equalizer im DAC nur für Musik,
    mit UMIK-1 eingemessen (`app/src/player/sound_profile.c`): braucht 5 dB Reserve, sonst übersteuert er.
    Offen: Timer/Ansage während Musik testen, Begrenzer für mehr Lautstärke, Dauerbetrieb.
-6. **Mehrere PineVoices**: das Gerät mit dem lautesten Wake-Word antwortet. Idee: UDP-Multicast-Wahl mit
-   Pegel vor der AGC, ca. 100 ms Fenster, ohne bekannte Nachbarn sofort. Noch nicht begonnen.
+6. **Mehrere PineVoices**: läuft (0.9.8), das Gerät mit dem lautesten Wake-Word antwortet (`app/src/election`,
+   UDP 42871, 200 ms Fenster, Pegel vor der AGC aus dem C906). Zwei Geräte, 17 Rufe: nie zwei Antworten,
+   11 von 12 seitlichen Rufen beim näheren Gerät. Offen: sprechendes Gerät unterbrechen, Timer mit zwei Geräten.
 
 Bekannt: Die ersten Fragen direkt nach einem Neustart liefern manchmal keinen Text. `record stop` schaltet den
 Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal pro Boot.
