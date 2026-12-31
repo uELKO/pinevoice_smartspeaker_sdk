@@ -9,6 +9,50 @@ PineVoice's CPU - BL606P, contains three RISC-V cores. We use only two of them, 
 - `solutions/pinevoice_fw_e907` - Contains firmware for main processor. It handles WiFi, BT, audio and Wyoming satellite.
 - `solutions/pinevoice_fw_c906` - Contains firmware for algorithm/DSP processor. It's sole purpose is to run algorithms/processing. So it handles local Wake Word detection.
 
+# Setting up a PineVoice
+
+You need Home Assistant with a working voice assistant (Settings → Voice assistants), a 2.4 GHz WiFi network, and a phone or computer with Bluetooth. This describes firmware 0.9.8, the wake word is "Alexa".
+
+## 1. WiFi (Improv over Bluetooth)
+
+1. Plug the PineVoice in. Without stored WiFi credentials it starts in setup mode and advertises itself over Bluetooth as `PineVoice`.
+2. Open <https://www.improv-wifi.com> in Chrome or Edge (Android, Windows, macOS or Linux; browsers on iOS don't support Web Bluetooth) and connect over Bluetooth (BLE).
+3. Choose `PineVoice`, then your WiFi network, and enter the password.
+
+If Home Assistant has a Bluetooth adapter in range, it may offer the same setup under Settings → Devices & services.
+
+To change the network later, connect the PineVoice to a computer over USB, open the serial console (2000000 baud) and run `kv erase`, then `reboot`. This erases all settings, including MQTT and the volume.
+
+## 2. Home Assistant (ESPHome)
+
+1. Home Assistant finds the device as `pinevoice-xxxxxx` under Settings → Devices & services → Discovered. Add the **ESPHome** entry. If it doesn't appear, add the ESPHome integration by hand with the device's IP address and port 6053. There is no encryption key.
+2. Ignore the **Wyoming** entry that is discovered as well. It belongs to the older protocol.
+3. On the device page choose the assistant. "Finished speaking detection" set to *Aggressive* makes answers about half a second faster.
+
+Say "Alexa" and ask for the time. The center button also starts listening, and stops an answer or a ringing timer.
+
+## 3. MQTT (optional)
+
+MQTT adds a restart button, the idle LED switch, the volume, the automatic volume range and firmware updates over WiFi. It needs an MQTT broker on the same host as Home Assistant, port 1883, such as the Mosquitto app, and the MQTT integration in Home Assistant.
+
+1. Finish step 2 first. The PineVoice uses the address Home Assistant connects from as the broker address.
+2. Open `http://<IP address of the PineVoice>` in a browser. The router or the ESPHome entry shows the address.
+3. Enter the MQTT user name and password and save. A second device with the entities above appears in Home Assistant.
+
+The page is neither encrypted nor password protected, and firmware images are not signed: anyone who can publish to the broker can install firmware. Use a trusted network.
+
+## Firmware updates
+
+With MQTT set up, a computer in the same network can update the device without cable or button. After a [build](#compilation), run:
+
+```sh
+python3 tools/ota_push.py <IP address of the PineVoice>
+```
+
+It serves the new image (or a given `FW_OTA.bin` as second argument) and prints a line with URL and checksum. Publish that line to `pinevoice/<MAC address, lower case, no colons>/ota/set`, not retained. The device installs it, restarts, and returns to the previous version if Home Assistant can't connect to the new one.
+
+Devices with firmware before 0.9.2 must be flashed once over USB, see [Flashing during development](#flashing-during-development). Use `./flash.sh - full` for this, it also installs the wake word model and sounds.
+
 # Development
 
 ## Downloading and cloning
