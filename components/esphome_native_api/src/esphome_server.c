@@ -42,6 +42,12 @@ static esphome_api_alarms_cb_t s_alarms_cb = NULL;
 static esphome_api_dnd_cb_t s_dnd_cb = NULL;
 static volatile bool s_dnd = false;
 #define ESPB_DND_KEY 0x444E4421u
+static const esphome_api_counter_t *s_counters = NULL;
+static int s_counter_count = 0;
+static volatile uint32_t s_counter_values[ESPHOME_API_MAX_COUNTERS];
+#define ESPB_COUNTER_KEY 0x434E5400u // + index
+#define ESPB_BUTTON_KEY  0x42544E21u
+#define ESPB_DOUBLE_PRESS "double_press"
 
 // Only one entity exists, so any constant works as its key.
 #define ESPB_MEDIA_PLAYER_KEY 0x50494E45u
@@ -480,6 +486,54 @@ void esphome_api_set_dnd_state(bool on)
     }
 }
 
+void esphome_api_set_counters(const esphome_api_counter_t *counters, int count)
+{
+    s_counters = counters;
+    s_counter_count = count < ESPHOME_API_MAX_COUNTERS ? count : ESPHOME_API_MAX_COUNTERS;
+}
+
+static void send_counter(int connfd, int i)
+{
+    esphome_frame_io_t io = { .fd = connfd };
+    uint32_t value;
+    do { // again if it changed meanwhile: the newest value must arrive last
+        uint8_t buf[16];
+        size_t n = 0;
+        value = s_counter_values[i];
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_SENSOR_F_KEY, ESPB_COUNTER_KEY + i);
+        pbw_write_float_field(buf, sizeof(buf), &n, ESPB_SENSOR_F_STATE, (float)value);
+        if (!send_message(&io, ESPB_MSG_SENSOR_STATE, buf, n)) {
+            return;
+        }
+    } while (value != s_counter_values[i]);
+}
+
+void esphome_api_set_counter(int index, uint32_t value)
+{
+    if (index < 0 || index >= s_counter_count || s_counter_values[index] == value) {
+        return;
+    }
+    s_counter_values[index] = value;
+    int connfd = s_active_connfd;
+    if (connfd >= 0 && s_states_subscribed) {
+        send_counter(connfd, index);
+    }
+}
+
+bool esphome_api_send_double_press(void)
+{
+    int connfd = s_active_connfd;
+    if (connfd < 0 || !s_states_subscribed) {
+        return false;
+    }
+    uint8_t buf[32];
+    size_t n = 0;
+    pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_EVENT_F_KEY, ESPB_BUTTON_KEY);
+    pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_F_TYPE, ESPB_DOUBLE_PRESS);
+    esphome_frame_io_t io = { .fd = connfd };
+    return send_message(&io, ESPB_MSG_EVENT, buf, n);
+}
+
 static void handle_switch_command(const uint8_t *payload, size_t len)
 {
     pb_reader_t r;
@@ -501,6 +555,27 @@ static void handle_switch_command(const uint8_t *payload, size_t len)
 
 static void handle_list_entities(esphome_frame_io_t *io)
 {
+    for (int i = 0; i < s_counter_count; i++) {
+        uint8_t buf[128];
+        size_t n = 0;
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_OBJECT_ID, s_counters[i].object_id);
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_KEY, ESPB_COUNTER_KEY + i);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_NAME, s_counters[i].name);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_ICON, s_counters[i].icon);
+        pbw_write_varint_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_STATE_CLASS, ESPB_STATE_CLASS_TOTAL_INCREASING);
+        pbw_write_varint_field(buf, sizeof(buf), &n, ESPB_SENSOR_LIST_F_CATEGORY, ESPB_CATEGORY_DIAGNOSTIC);
+        send_message(io, ESPB_MSG_LIST_ENTITIES_SENSOR, buf, n);
+    }
+    {
+        uint8_t buf[96];
+        size_t n = 0;
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_OBJECT_ID, "dot_button");
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_KEY, ESPB_BUTTON_KEY);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_NAME, "Punkt-Taste");
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_DEVICE_CLASS, "button");
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_TYPES, ESPB_DOUBLE_PRESS);
+        send_message(io, ESPB_MSG_LIST_ENTITIES_EVENT, buf, n);
+    }
     if (s_dnd_cb) {
         uint8_t buf[96];
         size_t n = 0;
@@ -751,6 +826,9 @@ static void handle_connection(int connfd)
             break;
         case ESPB_MSG_SUBSCRIBE_STATES_REQUEST:
             s_states_subscribed = true;
+            for (int i = 0; i < s_counter_count; i++) {
+                send_counter(connfd, i);
+            }
             if (s_dnd_cb) {
                 send_dnd_state(connfd);
             }

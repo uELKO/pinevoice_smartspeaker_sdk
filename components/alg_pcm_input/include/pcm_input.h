@@ -19,6 +19,7 @@ extern "C"
 #define SESSION_START_EVENT          0x5
 #define AMBIENT_LEVEL_EVENT          0x6
 #define SPEECH_EVENT                 0x7
+#define NEAR_MISS_EVENT              0x8 /* int32: wake word score in percent */
 
 /**
  * @brief 节点测试命令注册

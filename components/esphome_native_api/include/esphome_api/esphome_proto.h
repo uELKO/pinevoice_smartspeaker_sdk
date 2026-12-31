@@ -24,6 +24,10 @@
 #define ESPB_MSG_LIST_ENTITIES_REQUEST          11
 #define ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE    19
 #define ESPB_MSG_SUBSCRIBE_STATES_REQUEST       20
+#define ESPB_MSG_LIST_ENTITIES_SENSOR           16
+#define ESPB_MSG_SENSOR_STATE                   25
+#define ESPB_MSG_LIST_ENTITIES_EVENT            107
+#define ESPB_MSG_EVENT                          108
 #define ESPB_MSG_LIST_ENTITIES_SWITCH           17
 #define ESPB_MSG_SWITCH_STATE                   26
 #define ESPB_MSG_SWITCH_COMMAND                 33
@@ -133,6 +137,25 @@
 #define ESPB_VA_ANNOUNCE_DONE_F_SUCCESS 1
 
 // --- ListEntitiesSwitchResponse, SwitchStateResponse, SwitchCommandRequest --
+#define ESPB_SENSOR_LIST_F_OBJECT_ID   1
+#define ESPB_SENSOR_LIST_F_KEY         2 // fixed32
+#define ESPB_SENSOR_LIST_F_NAME        3
+#define ESPB_SENSOR_LIST_F_ICON        5
+#define ESPB_SENSOR_LIST_F_STATE_CLASS 10
+#define ESPB_SENSOR_LIST_F_CATEGORY    13
+#define ESPB_STATE_CLASS_TOTAL_INCREASING 2
+#define ESPB_CATEGORY_DIAGNOSTIC          2
+#define ESPB_SENSOR_F_KEY   1 // fixed32
+#define ESPB_SENSOR_F_STATE 2 // float
+
+#define ESPB_EVENT_LIST_F_OBJECT_ID    1
+#define ESPB_EVENT_LIST_F_KEY          2 // fixed32
+#define ESPB_EVENT_LIST_F_NAME         3
+#define ESPB_EVENT_LIST_F_DEVICE_CLASS 8
+#define ESPB_EVENT_LIST_F_TYPES        9 // repeated string
+#define ESPB_EVENT_F_KEY  1 // fixed32
+#define ESPB_EVENT_F_TYPE 2
+
 #define ESPB_SWITCH_LIST_F_OBJECT_ID 1
 #define ESPB_SWITCH_LIST_F_KEY       2 // fixed32
 #define ESPB_SWITCH_LIST_F_NAME      3

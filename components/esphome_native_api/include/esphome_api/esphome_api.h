@@ -119,6 +119,21 @@ typedef void (*esphome_api_dnd_cb_t)(bool on);
 void esphome_api_set_dnd_callback(esphome_api_dnd_cb_t cb);
 void esphome_api_set_dnd_state(bool on);
 
+// Counters as diagnostic sensors, starting at 0. Set the table before
+// esphome_api_start(), it must outlive the server.
+typedef struct {
+    const char *object_id;
+    const char *name;
+    const char *icon;
+} esphome_api_counter_t;
+#define ESPHOME_API_MAX_COUNTERS 8
+void esphome_api_set_counters(const esphome_api_counter_t *counters, int count);
+// Sends the value if it changed and a client listens.
+void esphome_api_set_counter(int index, uint32_t value);
+
+// Reports the double press as an event entity. False without a client.
+bool esphome_api_send_double_press(void);
+
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
 uint32_t esphome_api_get_peer_addr(void);

@@ -70,6 +70,7 @@ static void _msg_process(ipc_t *ipc, message_t *msg, void *priv)
         		self->pfunc_event(self->priv, PCM_DATA_EVENT, (void *)msg->req_data, msg->req_len);
         	}
         } break;
+        case NEAR_MISS_EVENT:
         case SPEECH_EVENT:
         case AMBIENT_LEVEL_EVENT: {
         	if (self->pfunc_event) {
