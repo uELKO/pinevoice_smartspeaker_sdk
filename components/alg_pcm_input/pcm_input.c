@@ -62,7 +62,7 @@ static void _msg_process(ipc_t *ipc, message_t *msg, void *priv)
         } break;
         case KWS_WEAKUP_EVENT: {
         	if (self->pfunc_event) {
-        		self->pfunc_event(self->priv, KWS_WEAKUP_EVENT, (void *)NULL, 0);
+        		self->pfunc_event(self->priv, KWS_WEAKUP_EVENT, (void *)msg->req_data, msg->req_len);
         	}
         } break;
         case PCM_DATA_EVENT: {

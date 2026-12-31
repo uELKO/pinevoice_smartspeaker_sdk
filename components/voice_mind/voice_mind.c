@@ -39,6 +39,9 @@ static void _mic_input_event(void *priv, int evt, void *data, int size)
 
 	if (evt == KWS_WEAKUP_EVENT) {
 		// TODO: gamiee, g_voice_priv.state = VOICE_STATE_BUSY;
+		if (data != NULL && size == sizeof(int32_t)) {
+			result.score = *(int32_t *)data; // loudness of the wake word, 0.1 dB
+		}
 		g_voice_priv.event_cb(g_voice_priv.mic, MIC_EVENT_SESSION_START, (void *)&result, sizeof(mic_kws_t));
 #if DEBUG_DUMP_PCM_DATA
 		g_asr_pcm_len = 0;
