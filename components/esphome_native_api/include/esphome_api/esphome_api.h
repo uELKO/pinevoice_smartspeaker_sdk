@@ -85,6 +85,23 @@ typedef void (*esphome_api_timer_cb_t)(uint32_t event, const char *id, const cha
                                        uint32_t seconds_left, bool active);
 void esphome_api_set_timer_callback(esphome_api_timer_cb_t cb);
 
+// Media player entity. Setting the callback before esphome_api_start() makes
+// the device list one. media_url is NULL if the command carries none, and only
+// valid during the call. Runs on the connection's own task, don't block.
+typedef struct {
+    bool has_command;
+    uint32_t command; // ESPB_MEDIA_CMD_*
+    bool has_volume;
+    float volume;     // 0..1
+    const char *media_url;
+    bool announcement;
+} esphome_api_media_command_t;
+typedef void (*esphome_api_media_command_cb_t)(const esphome_api_media_command_t *cmd);
+void esphome_api_set_media_player_callback(esphome_api_media_command_cb_t cb);
+// Remembers the state and sends it if a client listens. state is
+// ESPB_MEDIA_STATE_*.
+void esphome_api_set_media_player_state(uint32_t state, float volume, bool muted);
+
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
 uint32_t esphome_api_get_peer_addr(void);

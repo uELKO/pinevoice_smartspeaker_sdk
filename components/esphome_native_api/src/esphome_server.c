@@ -35,6 +35,14 @@ static volatile uint32_t s_peer_addr = 0;
 static esphome_api_subscription_cb_t s_subscription_cb = NULL;
 static esphome_api_announce_cb_t s_announce_cb = NULL;
 static esphome_api_timer_cb_t s_timer_cb = NULL;
+static esphome_api_media_command_cb_t s_media_cb = NULL;
+
+// Only one entity exists, so any constant works as its key.
+#define ESPB_MEDIA_PLAYER_KEY 0x50494E45u
+static volatile bool s_states_subscribed = false;
+static volatile uint32_t s_media_state = ESPB_MEDIA_STATE_IDLE;
+static volatile float s_media_volume = 0.0f;
+static volatile bool s_media_muted = false;
 
 // Single-connection model (see esphome_server_task) -- connfd of the one
 // currently connected client, or -1 if none. Lets esphome_api_send_voice_
@@ -363,6 +371,106 @@ bool esphome_api_send_announce_finished(bool success)
     return send_message(&io, ESPB_MSG_VOICE_ASSISTANT_ANNOUNCE_DONE, buf, n);
 }
 
+void esphome_api_set_media_player_callback(esphome_api_media_command_cb_t cb)
+{
+    s_media_cb = cb;
+}
+
+static void write_media_format(uint8_t *buf, size_t cap, size_t *n, uint32_t channels, uint32_t purpose, uint32_t kbps)
+{
+    uint8_t fmt[32];
+    size_t fn = 0;
+    // 48 kHz is the output rate, so the device doesn't need to resample.
+    pbw_write_string_field(fmt, sizeof(fmt), &fn, ESPB_MEDIA_FMT_F_FORMAT, "mp3");
+    pbw_write_varint_field(fmt, sizeof(fmt), &fn, ESPB_MEDIA_FMT_F_SAMPLE_RATE, 48000);
+    pbw_write_varint_field(fmt, sizeof(fmt), &fn, ESPB_MEDIA_FMT_F_NUM_CHANNELS, channels);
+    pbw_write_varint_field(fmt, sizeof(fmt), &fn, ESPB_MEDIA_FMT_F_PURPOSE, purpose);
+    pbw_write_varint_field(fmt, sizeof(fmt), &fn, ESPB_MEDIA_FMT_F_BITRATE, kbps);
+    pbw_write_submessage_field(buf, cap, n, ESPB_MEDIA_LIST_F_SUPPORTED_FORMATS, fmt, fn);
+}
+
+static void handle_list_entities(esphome_frame_io_t *io)
+{
+    if (s_media_cb) {
+        uint8_t buf[ESPB_TX_BUF_SIZE];
+        size_t n = 0;
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_MEDIA_LIST_F_OBJECT_ID, "speaker");
+        pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_MEDIA_LIST_F_KEY, ESPB_MEDIA_PLAYER_KEY);
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_MEDIA_LIST_F_NAME, "Lautsprecher");
+        pbw_write_bool_field(buf, sizeof(buf), &n, ESPB_MEDIA_LIST_F_SUPPORTS_PAUSE, true);
+        write_media_format(buf, sizeof(buf), &n, 2, 0, 192);
+        write_media_format(buf, sizeof(buf), &n, 1, 1, 96);
+        send_message(io, ESPB_MSG_LIST_ENTITIES_MEDIA_PLAYER, buf, n);
+    }
+    send_empty(io, ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE);
+}
+
+static void send_media_state(int connfd)
+{
+    uint8_t buf[32];
+    size_t n = 0;
+    pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_MEDIA_STATE_F_KEY, ESPB_MEDIA_PLAYER_KEY);
+    pbw_write_varint_field(buf, sizeof(buf), &n, ESPB_MEDIA_STATE_F_STATE, s_media_state);
+    pbw_write_float_field(buf, sizeof(buf), &n, ESPB_MEDIA_STATE_F_VOLUME, s_media_volume);
+    pbw_write_bool_field(buf, sizeof(buf), &n, ESPB_MEDIA_STATE_F_MUTED, s_media_muted);
+    esphome_frame_io_t io = { .fd = connfd };
+    send_message(&io, ESPB_MSG_MEDIA_PLAYER_STATE, buf, n);
+}
+
+void esphome_api_set_media_player_state(uint32_t state, float volume, bool muted)
+{
+    s_media_state = state;
+    s_media_volume = volume;
+    s_media_muted = muted;
+    int connfd = s_active_connfd;
+    if (connfd >= 0 && s_states_subscribed) {
+        send_media_state(connfd);
+    }
+}
+
+static void handle_media_command(const uint8_t *payload, size_t len)
+{
+    pb_reader_t r;
+    pb_reader_init(&r, payload, len);
+    pb_field_t f;
+    static char url[1024]; // runs only on the connection task
+    esphome_api_media_command_t cmd = {0}; // command 0 (PLAY) is omitted on the wire
+    uint32_t key = 0;
+    while (pb_reader_next_field(&r, &f)) {
+        if (f.wire_type == PB_WIRE_TYPE_VARINT) {
+            if (f.field_number == ESPB_MEDIA_CMD_F_HAS_COMMAND) {
+                cmd.has_command = f.varint_value != 0;
+            } else if (f.field_number == ESPB_MEDIA_CMD_F_COMMAND) {
+                cmd.command = (uint32_t)f.varint_value;
+            } else if (f.field_number == ESPB_MEDIA_CMD_F_HAS_VOLUME) {
+                cmd.has_volume = f.varint_value != 0;
+            } else if (f.field_number == ESPB_MEDIA_CMD_F_ANNOUNCEMENT) {
+                cmd.announcement = f.varint_value != 0;
+            }
+        } else if (f.wire_type == PB_WIRE_TYPE_FIXED32 && f.field_number == ESPB_MEDIA_CMD_F_KEY) {
+            key = (uint32_t)f.varint_value;
+        } else if (f.wire_type == PB_WIRE_TYPE_FIXED32 && f.field_number == ESPB_MEDIA_CMD_F_VOLUME) {
+            cmd.volume = pb_field_to_float(&f);
+        } else if (f.wire_type == PB_WIRE_TYPE_LEN && f.field_number == ESPB_MEDIA_CMD_F_MEDIA_URL && f.bytes_len > 0) {
+            if (f.bytes_len >= sizeof(url)) {
+                LOGE(TAG, "media url too long (%u bytes)", (unsigned)f.bytes_len);
+                return;
+            }
+            pb_field_to_cstr(&f, url, sizeof(url));
+            cmd.media_url = url;
+        }
+    }
+    if (key != ESPB_MEDIA_PLAYER_KEY) {
+        LOGW(TAG, "media command for unknown key 0x%x", (unsigned)key);
+        return;
+    }
+    LOGI(TAG, "media command: cmd=%d vol=%d url=%s announce=%d", cmd.has_command ? (int)cmd.command : -1,
+         cmd.has_volume ? (int)(cmd.volume * 100.0f + 0.5f) : -1, cmd.media_url ? cmd.media_url : "", (int)cmd.announcement);
+    if (s_media_cb) {
+        s_media_cb(&cmd);
+    }
+}
+
 static esphome_api_va_event_cb_t s_va_event_cb = NULL;
 
 void esphome_api_set_voice_assistant_event_callback(esphome_api_va_event_cb_t cb)
@@ -461,6 +569,7 @@ static void handle_connection(int connfd)
 
     LOGI(TAG, "client connected");
     esphome_frame_set_open_fd(connfd);
+    s_states_subscribed = false;
     s_active_connfd = connfd;
 
     while (1) {
@@ -508,9 +617,17 @@ static void handle_connection(int connfd)
             handle_voice_assistant_event(rx_buf, payload_len);
             break;
         case ESPB_MSG_LIST_ENTITIES_REQUEST:
-            // No native entities yet (MQTT still owns restart/LED/volume) --
-            // an immediately-empty entity list is a normal, valid response.
-            send_empty(&io, ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE);
+            // MQTT still owns restart/LED/volume, only the speaker is native.
+            handle_list_entities(&io);
+            break;
+        case ESPB_MSG_SUBSCRIBE_STATES_REQUEST:
+            s_states_subscribed = true;
+            if (s_media_cb) {
+                send_media_state(connfd);
+            }
+            break;
+        case ESPB_MSG_MEDIA_PLAYER_COMMAND:
+            handle_media_command(rx_buf, payload_len);
             break;
         case ESPB_MSG_PING_REQUEST:
             send_empty(&io, ESPB_MSG_PING_RESPONSE);

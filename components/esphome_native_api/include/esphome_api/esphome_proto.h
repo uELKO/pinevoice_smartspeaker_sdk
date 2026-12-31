@@ -23,6 +23,10 @@
 #define ESPB_MSG_DEVICE_INFO_RESPONSE           10
 #define ESPB_MSG_LIST_ENTITIES_REQUEST          11
 #define ESPB_MSG_LIST_ENTITIES_DONE_RESPONSE    19
+#define ESPB_MSG_SUBSCRIBE_STATES_REQUEST       20
+#define ESPB_MSG_LIST_ENTITIES_MEDIA_PLAYER     63
+#define ESPB_MSG_MEDIA_PLAYER_STATE             64
+#define ESPB_MSG_MEDIA_PLAYER_COMMAND           65
 #define ESPB_MSG_SUBSCRIBE_VOICE_ASSISTANT_REQ  89
 #define ESPB_MSG_VOICE_ASSISTANT_REQUEST        90
 #define ESPB_MSG_VOICE_ASSISTANT_RESPONSE       91
@@ -120,6 +124,46 @@
 
 // --- VoiceAssistantAnnounceFinished (device->server) field numbers --
 #define ESPB_VA_ANNOUNCE_DONE_F_SUCCESS 1
+
+// --- ListEntitiesMediaPlayerResponse (device->server) field numbers --
+#define ESPB_MEDIA_LIST_F_OBJECT_ID         1
+#define ESPB_MEDIA_LIST_F_KEY               2 // fixed32
+#define ESPB_MEDIA_LIST_F_NAME              3
+#define ESPB_MEDIA_LIST_F_SUPPORTS_PAUSE    8
+#define ESPB_MEDIA_LIST_F_SUPPORTED_FORMATS 9 // repeated submessage
+// MediaPlayerSupportedFormat submessage
+#define ESPB_MEDIA_FMT_F_FORMAT       1
+#define ESPB_MEDIA_FMT_F_SAMPLE_RATE  2
+#define ESPB_MEDIA_FMT_F_NUM_CHANNELS 3
+#define ESPB_MEDIA_FMT_F_PURPOSE      4 // 0 default, 1 announcement
+#define ESPB_MEDIA_FMT_F_BITRATE      6 // kbps
+
+// --- MediaPlayerStateResponse (device->server) field numbers --
+#define ESPB_MEDIA_STATE_F_KEY    1 // fixed32
+#define ESPB_MEDIA_STATE_F_STATE  2
+#define ESPB_MEDIA_STATE_F_VOLUME 3 // float
+#define ESPB_MEDIA_STATE_F_MUTED  4
+#define ESPB_MEDIA_STATE_IDLE    1
+#define ESPB_MEDIA_STATE_PLAYING 2
+#define ESPB_MEDIA_STATE_PAUSED  3
+
+// --- MediaPlayerCommandRequest (server->device) field numbers --
+#define ESPB_MEDIA_CMD_F_KEY          1 // fixed32
+#define ESPB_MEDIA_CMD_F_HAS_COMMAND  2
+#define ESPB_MEDIA_CMD_F_COMMAND      3
+#define ESPB_MEDIA_CMD_F_HAS_VOLUME   4
+#define ESPB_MEDIA_CMD_F_VOLUME       5 // float
+#define ESPB_MEDIA_CMD_F_MEDIA_URL    7
+#define ESPB_MEDIA_CMD_F_ANNOUNCEMENT 9
+// MediaPlayerCommand enum
+#define ESPB_MEDIA_CMD_PLAY        0
+#define ESPB_MEDIA_CMD_PAUSE       1
+#define ESPB_MEDIA_CMD_STOP        2
+#define ESPB_MEDIA_CMD_MUTE        3
+#define ESPB_MEDIA_CMD_UNMUTE      4
+#define ESPB_MEDIA_CMD_TOGGLE      5
+#define ESPB_MEDIA_CMD_VOLUME_UP   6
+#define ESPB_MEDIA_CMD_VOLUME_DOWN 7
 
 // VoiceAssistantEvent enum (event_type in VoiceAssistantEventResponse)
 #define ESPB_VA_EVENT_ERROR             0

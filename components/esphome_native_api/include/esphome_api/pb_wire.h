@@ -4,8 +4,8 @@
 // Minimal hand-written protobuf wire-format encode/decode. We only ever need
 // varint (bool/uint32/enum) and length-delimited (string/bytes/submessage)
 // fields for the ESPHome API message subset this component implements --
-// nothing here needs fixed32/fixed64/sint zigzag or packed-repeated-of-varint
-// support, so those are deliberately not implemented.
+// plus fixed32 (entity keys, floats). fixed64 is only skipped; sint zigzag and
+// packed-repeated-of-varint are deliberately not implemented.
 
 #ifndef ESPHOME_API_PB_WIRE_H_
 #define ESPHOME_API_PB_WIRE_H_
@@ -16,6 +16,8 @@
 
 #define PB_WIRE_TYPE_VARINT 0
 #define PB_WIRE_TYPE_LEN    2
+#define PB_WIRE_TYPE_FIXED64 1
+#define PB_WIRE_TYPE_FIXED32 5
 
 // --- Writer ------------------------------------------------------------
 // All pbw_write_* functions append to `buf` (capacity `cap`), advancing
@@ -26,6 +28,8 @@
 bool pbw_write_varint(uint8_t *buf, size_t cap, size_t *len, uint64_t value);
 bool pbw_write_tag(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, uint8_t wire_type);
 bool pbw_write_varint_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, uint64_t value);
+bool pbw_write_fixed32_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, uint32_t value);
+bool pbw_write_float_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, float value);
 bool pbw_write_bool_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, bool value);
 // value == NULL or value_len == 0 writes nothing (proto3 default-value elision).
 bool pbw_write_string_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, const char *value);
@@ -50,7 +54,7 @@ typedef struct {
 typedef struct {
     uint32_t field_number;
     uint8_t wire_type;
-    uint64_t varint_value;      // valid when wire_type == PB_WIRE_TYPE_VARINT
+    uint64_t varint_value;      // valid when wire_type is VARINT or FIXED32/64 (raw bits)
     const uint8_t *bytes_value; // valid when wire_type == PB_WIRE_TYPE_LEN
     size_t bytes_len;           // ditto
 } pb_field_t;
@@ -65,6 +69,7 @@ bool pb_reader_next_field(pb_reader_t *r, pb_field_t *field);
 // Copies a bytes_value/bytes_len field into a NUL-terminated C string,
 // truncating (never overflowing) if it doesn't fit in out_cap. Safe to call
 // with a bytes_len of 0 (produces an empty string).
+float pb_field_to_float(const pb_field_t *field); // for a FIXED32 field
 void pb_field_to_cstr(const pb_field_t *field, char *out, size_t out_cap);
 
 #endif // ESPHOME_API_PB_WIRE_H_

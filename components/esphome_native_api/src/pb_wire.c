@@ -75,6 +75,34 @@ fail:
     return false;
 }
 
+bool pbw_write_fixed32_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, uint32_t value)
+{
+    size_t saved = *len;
+    if (!pbw_write_tag(buf, cap, len, field_number, PB_WIRE_TYPE_FIXED32) || *len + 4 > cap) {
+        *len = saved;
+        return false;
+    }
+    for (int i = 0; i < 4; i++) {
+        buf[(*len)++] = (uint8_t)(value >> (8 * i));
+    }
+    return true;
+}
+
+bool pbw_write_float_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, float value)
+{
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return pbw_write_fixed32_field(buf, cap, len, field_number, bits);
+}
+
+float pb_field_to_float(const pb_field_t *field)
+{
+    uint32_t bits = (uint32_t)field->varint_value;
+    float value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
 bool pbw_write_string_field(uint8_t *buf, size_t cap, size_t *len, uint32_t field_number, const char *value)
 {
     if (value == NULL) {
@@ -156,10 +184,23 @@ bool pb_reader_next_field(pb_reader_t *r, pb_field_t *field)
         r->pos += (size_t)length;
         return true;
     }
+    case PB_WIRE_TYPE_FIXED32:
+    case PB_WIRE_TYPE_FIXED64: {
+        size_t width = field->wire_type == PB_WIRE_TYPE_FIXED32 ? 4 : 8;
+        if (r->len - r->pos < width) {
+            return false;
+        }
+        uint64_t value = 0;
+        for (size_t i = 0; i < width; i++) {
+            value |= (uint64_t)r->buf[r->pos + i] << (8 * i);
+        }
+        r->pos += width;
+        field->varint_value = value;
+        field->bytes_value = NULL;
+        field->bytes_len = 0;
+        return true;
+    }
     default:
-        // fixed32/fixed64 (wire types 5/1) never appear in the message
-        // subset we implement -- treat as unparseable rather than guessing
-        // a skip width.
         return false;
     }
 }
