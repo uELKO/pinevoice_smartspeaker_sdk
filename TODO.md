@@ -12,7 +12,10 @@
 4. **Leise/verschiedene Stimmen**: Mikrofone +24 dB (digital, die "analoge" Verstärkung wirkt bei PDM nicht),
    Schwelle 0,7 statt 0,9 (`WAKE_CUTOFF`): 9/9 leise Versuche samt Text. Fehlauslösungen offline 0 in 1,5 h.
    Offen: Alltagstest mit echten Stimmen, deutsches Modell.
-5. **Musik**: Media-Player-Entität für Music Assistant, noch nicht begonnen.
+5. **Musik**: läuft (0.9.7). ESPHome-Media-Player (`app/src/media`), Spotify über Music Assistant.
+   Musik pausiert bei Sprache, Ansage und Timer (kein Mischer). Equalizer im DAC nur für Musik,
+   mit UMIK-1 eingemessen (`app/src/player/sound_profile.c`): braucht 5 dB Reserve, sonst übersteuert er.
+   Offen: Timer/Ansage während Musik testen, Begrenzer für mehr Lautstärke, Dauerbetrieb.
 6. **Mehrere PineVoices**: das Gerät mit dem lautesten Wake-Word antwortet. Idee: UDP-Multicast-Wahl mit
    Pegel vor der AGC, ca. 100 ms Fenster, ohne bekannte Nachbarn sofort. Noch nicht begonnen.
 
