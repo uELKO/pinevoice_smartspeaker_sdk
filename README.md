@@ -11,7 +11,7 @@ PineVoice's CPU - BL606P, contains three RISC-V cores. We use only two of them, 
 
 # Features compared to an Amazon Echo
 
-As of firmware 0.9.11, used with Home Assistant.
+As of firmware 0.9.12, used with Home Assistant.
 
 | Feature | PineVoice | Notes |
 |---|---|---|
@@ -27,7 +27,7 @@ As of firmware 0.9.11, used with Home Assistant.
 | Several devices, only the closest answers | Yes | Compares how loud the wake word arrived |
 | Updates over WiFi | Yes | Started by hand, images are not signed |
 | Music gets quieter instead of pausing | No | |
-| Synchronized music in several rooms | No | |
+| Synchronized music in several rooms | Yes | With PineVoices and other Snapcast clients |
 | Telling voices apart | No | |
 | Calls and intercom | No | |
 
@@ -51,7 +51,7 @@ To change the network later, hold the dot button for 6 seconds. The PineVoice re
 2. Ignore the **Wyoming** entry that is discovered as well. It belongs to the older protocol.
 3. On the device page choose the assistant. "Finished speaking detection" set to *Aggressive* makes answers about half a second faster.
 
-Say "Alexa" and ask for the time. The center button also starts listening, and stops an answer or a ringing timer. The dot button pauses and resumes music. Pressed twice it sends the event `double_press` to Home Assistant, which an automation can use to skip to the next track.
+Say "Alexa" and ask for the time. The center button also starts listening, and stops an answer or a ringing timer. The dot button pauses and resumes music that Home Assistant plays on the device directly. Otherwise it sends the event `press`, and `double_press` when pressed twice, for automations such as pausing synchronized music or skipping to the next track.
 
 ## 3. MQTT (optional)
 
@@ -62,6 +62,16 @@ MQTT adds a restart button, the idle LED switch, the volume, the automatic volum
 3. Enter the MQTT user name and password and save. A second device with the entities above appears in Home Assistant.
 
 The page is neither encrypted nor password protected, and firmware images are not signed: anyone who can publish to the broker can install firmware. Use a trusted network.
+
+## 4. Synchronized music (optional)
+
+Several PineVoices play in step through [Snapcast](https://github.com/snapcast/snapcast):
+
+1. In Music Assistant add the player provider **Snapcast** and set the transport codec of its built-in server to `pcm`, the only one the PineVoice understands.
+2. Each PineVoice connects by itself, as long as the server runs on the same host as Home Assistant, and appears as a player `PineVoice-xxxxxx`.
+3. Group the players in Music Assistant.
+
+A device that listens or speaks mutes only itself and joins in again in step. To turn the client off, run `kv setint snapcast 0` on the serial console and restart.
 
 ## Firmware updates
 

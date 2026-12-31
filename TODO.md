@@ -40,8 +40,18 @@
    Zähler für den Küchentest (0.9.11, `app/src/call_stats`): Aufrufe, mit/ohne Befehl, Fehler, fast erkannt
    (Wakeword-Score 0,4 bis 0,7, vom C906) und wiederholt (Aufruf bis 10 s nach "fast erkannt"). Beginnen bei jedem
    Neustart bei 0, HA summiert. Neue IPC-Meldungen müssen auch in `alg_pcm_input/pcm_input.c` eingetragen werden.
-7. Später: Mischer (Musik leiser statt Pause), signierte Updates, geschützte Einrichtungsseite, verschlüsselte API,
+7. Später: Musik leiser statt Pause (mit `snd_out_mix()` jetzt machbar, zumindest über Snapcast), signierte Updates, geschützte Einrichtungsseite, verschlüsselte API,
    Stimmen unterscheiden (auf dem Server).
+
+8. **Musik synchron in mehreren Räumen**: erledigt (0.9.12, `app/src/snapcast`). Snapcast-Client, PCM 48 kHz, Server ist
+   der eingebaute von Music Assistant (Codec dort auf `pcm`). Gemessen mit dem UMIK, zwei Geräte nebeneinander: im
+   Mittel 0,03 ms Versatz, Abschnitte höchstens rund 0,1 ms auseinander. So geht es:
+   - `auo_queued_bytes()` (`codec_output.c`) liest die DMA-Position, damit ist die Abspielzeit jedes Frames bekannt.
+   - `snd_out_mix()` (Hook in `bl606p_drv.c`) mischt die Musik direkt vor dem DAC ein, ein Task hält den Ausgang mit
+     Stille am Laufen. Ansagen kommen über den Software-Mischer in xav (`mixer_ao`), den es also doch gibt.
+   - Ein PI-Regler stellt die Audio-PLL nach (0x20008768, normal 90597, ein Schritt = 11 ppm). Zwei Geräte driften von
+     sich aus nur 3 ppm. Konsole: `snapcast` zeigt den Zustand.
+   Stumme Geräte bekommen vom Server keine Musik. Offen: mehrere Stunden am Stück, Räume mit schwachem WLAN.
 
 Bekannt: `record stop` schaltet den Mikrofonstrom zu HA bis zum Neustart ab und `record start ws://` geht nur einmal
 pro Boot. Quellen nie während eines laufenden Builds ändern, SCons behält sonst alte Objekte.

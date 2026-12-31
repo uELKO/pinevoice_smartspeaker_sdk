@@ -621,6 +621,39 @@ int auo_tx_dma_link(auo_ch_t *context, void *dma)
     return 0;
 }
 
+/* Bytes that will be played before anything written now, exact to the sample:
+ * asks the DMA instead of the ring buffer, which only knows whole periods.
+ * *us is the uptime this was true at. */
+extern uint64_t csi_tick_get_us(void);
+uint32_t auo_queued_bytes(uint64_t *us)
+{
+    auo_ch_t *context = g_auo_ctx;
+    uint32_t queued = 0;
+
+    if (context == NULL || context->ringbuffer == NULL || context->dma == NULL) {
+        *us = csi_tick_get_us();
+        return 0;
+    }
+    msp_mutex_lock(&(context->mutex), MSP_WAIT_FOREVER);
+    uint32_t known = mringbuffer_data_len(context->ringbuffer);
+    if (context->st == 0) {
+        queued = known;
+        *us = csi_tick_get_us();
+    } else {
+        uint32_t size = context->ringbuffer->buffer_size;
+        uint32_t flags = csi_irq_save();
+        uint32_t pos = *((volatile uint32_t *)(uintptr_t)(context->dma->dst_addr)) - context->head;
+        *us = csi_tick_get_us();
+        csi_irq_restore(flags);
+        queued = (context->ringbuffer->write_index + size - pos % size) % size;
+        if (queued == 0 && known > size / 2) {
+            queued = size;
+        }
+    }
+    msp_mutex_unlock(&(context->mutex));
+    return queued;
+}
+
 // 返回CODEC输出缓冲区内可用(用户根据该数值了解到还可以write多少)数据量 (bytes)
 uint32_t auo_buffer_avail(auo_ch_t *context)
 {

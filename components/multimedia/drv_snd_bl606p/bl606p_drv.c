@@ -284,6 +284,15 @@ __attribute__((weak)) int snd_out_effect(const int16_t *in, int16_t *out, int fr
     return 0;
 }
 
+/* The application may add audio of its own. play_us is the uptime at which the
+ * first frame will be heard. Same rules as above for the rest. */
+__attribute__((weak)) int snd_out_mix(const int16_t *in, int16_t *out, int frames, int channels, int64_t play_us, int commit)
+{
+    return 0;
+}
+
+extern uint32_t auo_queued_bytes(uint64_t *us);
+
 #define EFFECT_BYTES 4096
 
 static int pcm_send(msp_pcm_t *pcm, void *data, int len)
@@ -297,10 +306,25 @@ static int pcm_send(msp_pcm_t *pcm, void *data, int len)
         static int16_t out[EFFECT_BYTES / 2];
         int n = len < EFFECT_BYTES ? len : EFFECT_BYTES;
         n -= n % frame;
-        if (snd_out_effect((const int16_t *)data, out, n / frame, channels, 0)) {
-            ret = csi_codec_output_write_async(playback->hdl, (uint8_t *)out, n);
+        static int16_t mixed[EFFECT_BYTES / 2];
+        const int16_t *src = (const int16_t *)data;
+        uint64_t us = 0;
+        uint32_t queued = auo_queued_bytes(&us);
+        int64_t play_us = (int64_t)us + (int64_t)(queued / frame) * 1000000 / playback->params.rate;
+        int mix = snd_out_mix(src, mixed, n / frame, channels, play_us, 0);
+        if (mix) {
+            src = mixed;
+        }
+        int effect = snd_out_effect(src, out, n / frame, channels, 0);
+        if (mix || effect) {
+            ret = csi_codec_output_write_async(playback->hdl, (uint8_t *)(effect ? out : mixed), n);
             if (ret > 0) {
-                snd_out_effect((const int16_t *)data, out, ret / frame, channels, 1);
+                if (effect) {
+                    snd_out_effect(src, out, ret / frame, channels, 1);
+                }
+                if (mix) {
+                    snd_out_mix((const int16_t *)data, mixed, ret / frame, channels, play_us, 1);
+                }
             }
             return ret;
         }

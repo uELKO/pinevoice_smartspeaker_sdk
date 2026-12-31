@@ -47,6 +47,7 @@ static int s_counter_count = 0;
 static volatile uint32_t s_counter_values[ESPHOME_API_MAX_COUNTERS];
 #define ESPB_COUNTER_KEY 0x434E5400u // + index
 #define ESPB_BUTTON_KEY  0x42544E21u
+#define ESPB_PRESS        "press"
 #define ESPB_DOUBLE_PRESS "double_press"
 
 // Only one entity exists, so any constant works as its key.
@@ -520,7 +521,7 @@ void esphome_api_set_counter(int index, uint32_t value)
     }
 }
 
-bool esphome_api_send_double_press(void)
+bool esphome_api_send_button(bool twice)
 {
     int connfd = s_active_connfd;
     if (connfd < 0 || !s_states_subscribed) {
@@ -529,7 +530,7 @@ bool esphome_api_send_double_press(void)
     uint8_t buf[32];
     size_t n = 0;
     pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_EVENT_F_KEY, ESPB_BUTTON_KEY);
-    pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_F_TYPE, ESPB_DOUBLE_PRESS);
+    pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_F_TYPE, twice ? ESPB_DOUBLE_PRESS : ESPB_PRESS);
     esphome_frame_io_t io = { .fd = connfd };
     return send_message(&io, ESPB_MSG_EVENT, buf, n);
 }
@@ -573,6 +574,7 @@ static void handle_list_entities(esphome_frame_io_t *io)
         pbw_write_fixed32_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_KEY, ESPB_BUTTON_KEY);
         pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_NAME, "Punkt-Taste");
         pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_DEVICE_CLASS, "button");
+        pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_TYPES, ESPB_PRESS);
         pbw_write_string_field(buf, sizeof(buf), &n, ESPB_EVENT_LIST_F_TYPES, ESPB_DOUBLE_PRESS);
         send_message(io, ESPB_MSG_LIST_ENTITIES_EVENT, buf, n);
     }

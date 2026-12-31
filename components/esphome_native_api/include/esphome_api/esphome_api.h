@@ -131,8 +131,8 @@ void esphome_api_set_counters(const esphome_api_counter_t *counters, int count);
 // Sends the value if it changed and a client listens.
 void esphome_api_set_counter(int index, uint32_t value);
 
-// Reports the double press as an event entity. False without a client.
-bool esphome_api_send_double_press(void);
+// Reports the dot button as an event entity. False without a client.
+bool esphome_api_send_button(bool twice);
 
 // IPv4 address (network byte order) of the client that last subscribed to the
 // voice assistant, i.e. Home Assistant. 0 if there was none since boot.
