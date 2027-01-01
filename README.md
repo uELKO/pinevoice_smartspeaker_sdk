@@ -20,8 +20,8 @@ As of firmware 0.9.13, used with Home Assistant.
 | Interrupting answers and music by voice | Yes | Echo cancellation on the device |
 | Follow-up questions without the wake word | Yes | Only when the assistant asks something back |
 | Timers | Yes | |
-| Alarms | Partly | Stored on the device and ring without Home Assistant; setting them needs your own automation (action `set_alarms`) |
-| Reminders | Partly | As announcements, needs your own automation |
+| Alarms | Partly | Stored on the device and ring without Home Assistant; setting them by voice needs the [Home Assistant package](https://github.com/uELKO/pinevoice_homeassistant) (German) |
+| Reminders | Partly | As announcements, needs the same package |
 | Announcements, do not disturb | Yes | |
 | Music, e.g. Spotify | Yes | Through Music Assistant; pauses while you speak |
 | Several devices, only the closest answers | Yes | Compares how loud the wake word arrived |
